@@ -574,3 +574,11 @@
   Firefox ESR:ssa; CI asentaa ESR:n mozilla.org:sta.
   CI-ajo 43312317082 vihrea: 226 passed, 6 skipped, ruff siisti, eval 0 FP.
 - Ei versiobumpia: CI-muutos ei muuta sovellusta eika mene OXT-pakettiin.
+
+## 2026-12-04: embedded service for Postilaatikko
+
+- `--serve --port 0 --token-stdin --exit-with-parent`: free port, JSON ready
+  line on stdout, one-run token from stdin (no token file), exits when stdin
+  closes. Fixed `--serve` crashing (cli passed `style_profile`, `serve()`
+  did not accept it). Tests: tests/test_serve_embedded.py (need libvoikko).
+- Full suite 306 passed, 14 skipped; smoke eval unchanged (0 false alarms / 41).
