@@ -8,9 +8,16 @@ dependencies = ["libvoikko"]
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
 
-[tool.uv]
-# ei rakenneta asennettavaa pakettia - ajetaan suoraan lähdepuusta
-package = false
+[project.scripts]
+# `uv tool install` antaa komennon `punakyna` (Postilaatikko käynnistää sen).
+punakyna = "punakyna.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["punakyna"]
 
 [tool.ruff.lint]
 # Vaiheittainen portti: F-kategoria (pyflakes) portattuna nyt.

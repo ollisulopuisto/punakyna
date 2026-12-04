@@ -62,7 +62,7 @@ wheels = [
 [[package]]
 name = "punakyna"
 version = "0.1.29"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "libvoikko" },
 ]

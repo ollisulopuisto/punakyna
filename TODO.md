@@ -1,5 +1,22 @@
 # TODO
 
+- In review (2026-12-04): Punakynä.app + DMG for macOS (packaging/macos/):
+  itsenäinen sovellus (relokoitava Python, libvoikko riippuvuuksineen,
+  sanasto), käännetty käynnistin Contents/MacOS/punakyna, LSUIElement.
+  Paikallinen ad hoc -rakennus testattu (tests/test_macos_app.py 4/4:
+  toimii tyhjällä ympäristöllä, ei viittauksia sovelluksen ulkopuolelle,
+  allekirjoitus säilyy ajon jälkeen, Postilaatikon kättely). CI-työnkulku
+  .github/workflows/macos-app.yml allekirjoittaa Developer ID:llä,
+  notarisoi, liittää provenance-attestaation ja julkaisee GitHub Releaseen.
+  ODOTTAA: allekirjoitussalaisuudet tähän repoon (omistaja lisää);
+  työnkulkua ei ole vielä ajettu.
+- Open: Postilaatikon päivittäjä Punakynä.appille (tarkistaa allekirjoituksen
+  ja attestaation) - Postilaatikon repossa.
+- Done (2026-12-04): asennettavissa komennoksi: `uv tool install
+  git+https://github.com/ollisulopuisto/punakyna` antaa komennon `punakyna`
+  (pyproject: [project.scripts], hatchling; `package = false` poistettu).
+  Postilaatikko etsii komennon ~/.local/binistä. Testit 306/14 ohitettu,
+  savutesti ennallaan.
 - Done (2026-12-04): sovelluksen sisäinen palvelu Postilaatikolle:
   `--serve --port 0 --token-stdin --exit-with-parent` (vapaa portti,
   JSON-valmisrivi stdoutiin, kertatunnus stdinistä ilman tunnustiedostoa,
