@@ -582,3 +582,11 @@
   closes. Fixed `--serve` crashing (cli passed `style_profile`, `serve()`
   did not accept it). Tests: tests/test_serve_embedded.py (need libvoikko).
 - Full suite 306 passed, 14 skipped; smoke eval unchanged (0 false alarms / 41).
+
+## 2026-12-04: installable as a command
+
+- pyproject now builds a package (hatchling) with a `punakyna` console script,
+  so `uv tool install git+https://github.com/ollisulopuisto/punakyna` gives a
+  `punakyna` command. `uv run` from the source tree still works.
+- Verified with an isolated `uv tool run --from .`; suite 306 passed / 14
+  skipped; smoke eval unchanged (0 false alarms / 41).

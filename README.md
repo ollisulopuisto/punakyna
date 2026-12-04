@@ -72,6 +72,9 @@ näytetään vain tarkemmin perusteltu sääntötason osuma.
 # macOS: brew install libvoikko voikko-fi,
 # tai lähdekoodista voikko.puimula.org/sources.html)
 
+# komennoksi (esim. Postilaatikkoa varten): antaa komennon `punakyna`
+uv tool install git+https://github.com/ollisulopuisto/punakyna
+
 # uv (suositus): luo .venv:n ja asentaa riippuvuudet
 uv sync
 uv run python -m punakyna --serve

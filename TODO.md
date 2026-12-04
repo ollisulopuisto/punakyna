@@ -1,5 +1,10 @@
 # TODO
 
+- Done (2026-12-04): asennettavissa komennoksi: `uv tool install
+  git+https://github.com/ollisulopuisto/punakyna` antaa komennon `punakyna`
+  (pyproject: [project.scripts], hatchling; `package = false` poistettu).
+  Postilaatikko etsii komennon ~/.local/binistä. Testit 306/14 ohitettu,
+  savutesti ennallaan.
 - Done (2026-12-04): sovelluksen sisäinen palvelu Postilaatikolle:
   `--serve --port 0 --token-stdin --exit-with-parent` (vapaa portti,
   JSON-valmisrivi stdoutiin, kertatunnus stdinistä ilman tunnustiedostoa,
