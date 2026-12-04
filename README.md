@@ -75,6 +75,9 @@ näytetään vain tarkemmin perusteltu sääntötason osuma.
 # uv (suositus): luo .venv:n ja asentaa riippuvuudet
 uv sync
 uv run python -m punakyna --serve
+# sovelluksen sisäisenä palveluna (esim. Postilaatikko käynnistää):
+# vapaa portti, kertatunnus stdinistä, sammuu kun käynnistäjä sulkee stdinin
+echo "$TUNNUS" | punakyna --serve --port 0 --token-stdin --exit-with-parent
 
 # tai pelkkä pip:
 pip install libvoikko pytest
