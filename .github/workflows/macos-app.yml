@@ -1,0 +1,134 @@
+name: macOS app
+
+# Punakynä.app + DMG: signed with Developer ID, notarized, stapled, with a
+# build provenance attestation (Postilaatikko's updater verifies both the
+# signature and the attestation). Manual or on a version tag only: no build on
+# every push, and the DMG goes to a GitHub Release, not Actions artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Create the release as a draft'
+        type: boolean
+        default: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: macos-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      SIGNING_IDENTITY: 'Developer ID Application: Olli Sulopuisto (LWSR8T5392)'
+      KEYCHAIN_PATH: ${{ runner.temp }}/punakyna-signing.keychain-db
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install libvoikko and the Finnish dictionary
+        run: brew install libvoikko voikko-fi || brew install libvoikko
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Import Developer ID certificate
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$BUILD_CERTIFICATE_BASE64" || { echo '::error::Signing secrets are not set in this repository'; exit 1; }
+          test -n "$P12_PASSWORD"
+          test -n "$KEYCHAIN_PASSWORD"
+          CERTIFICATE_PATH="$RUNNER_TEMP/build_certificate.p12"
+          printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 -D -o "$CERTIFICATE_PATH"
+          export CERTIFICATE_PATH
+          python3 packaging/macos/ci/macos_ci_credentials.py import-certificate
+          rm -f "$CERTIFICATE_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F "$SIGNING_IDENTITY"
+
+      - name: Build and sign Punakynä.app and its DMG
+        run: python3 packaging/macos/build_app.py --sign "$SIGNING_IDENTITY"
+
+      - name: The app works on its own
+        run: |
+          APP="$PWD/dist/macos/Punakynä.app"
+          PUNAKYNA_APP="$APP" uv run --extra dev python -m pytest tests/test_macos_app.py -q
+          # The tests must not have changed the signed bundle.
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+      - name: Notarize and staple the app, then rebuild the DMG
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: LWSR8T5392
+        run: |
+          set -euo pipefail
+          test -n "$APPLE_ID"
+          test -n "$APPLE_APP_PASSWORD"
+          python3 packaging/macos/ci/macos_ci_credentials.py store-notary-credentials
+          APP="dist/macos/Punakynä.app"
+          ZIP="$RUNNER_TEMP/Punakyna-app.zip"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          xcrun notarytool submit "$ZIP" --keychain-profile punakyna-ci-notary --keychain "$KEYCHAIN_PATH" --wait
+          python3 packaging/macos/ci/macos_stapler.py staple "$APP"
+          python3 packaging/macos/ci/macos_stapler.py validate "$APP"
+          rm -f "$ZIP"
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'packaging/macos')
+          import build_app, glob, os
+          app = 'dist/macos/Punakynä.app'
+          version = build_app.tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
+          build_app.make_dmg(app, os.path.abspath(f'dist/macos/Punakyna-{version}-macos-arm64.dmg'))
+          PY
+
+      - name: Sign, notarize and staple the DMG
+        run: |
+          set -euo pipefail
+          DMG=$(ls dist/macos/Punakyna-*-macos-arm64.dmg)
+          codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG"
+          xcrun notarytool submit "$DMG" --keychain-profile punakyna-ci-notary --keychain "$KEYCHAIN_PATH" --wait
+          python3 packaging/macos/ci/macos_stapler.py staple "$DMG"
+          python3 packaging/macos/ci/macos_stapler.py validate "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          echo "DMG=$DMG" >> "$GITHUB_ENV"
+
+      - name: Package corresponding sources
+        run: |
+          set -euo pipefail
+          tar -C dist -czf "dist/macos/Punakyna-corresponding-sources.tar.gz" corresponding-sources
+          ls -la dist/macos
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ${{ env.DMG }}
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          TAG="v$VERSION"
+          FLAGS=()
+          [ "$DRAFT" = true ] && FLAGS+=(--draft)
+          (cd dist/macos && shasum -a 256 Punakyna-*.dmg Punakyna-corresponding-sources.tar.gz > SHA256.txt)
+          gh release create "$TAG" "${FLAGS[@]}" --title "Punakynä $VERSION (macOS)" \
+            --notes "Punakynä.app for macOS (Apple Silicon): signed with Developer ID, notarized. Postilaatikko finds it in /Applications. Corresponding sources for the bundled GPL components are attached." \
+            "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt \
+            || gh release upload "$TAG" "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt --clobber
+
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$KEYCHAIN_PATH" || true

@@ -590,3 +590,17 @@
   `punakyna` command. `uv run` from the source tree still works.
 - Verified with an isolated `uv tool run --from .`; suite 306 passed / 14
   skipped; smoke eval unchanged (0 false alarms / 41).
+
+## 2026-12-04: Punakynä.app for macOS
+
+- packaging/macos/build_app.py builds a self-contained app: uv-managed
+  relocatable CPython 3.13, Punakynä, libvoikko + dependency closure (reuses
+  the OXT collector and @loader_path fixups), the voikko-fi dictionary, and a
+  compiled launcher (Python runs with -I -B: bytecode is precompiled before
+  signing, so running never alters the signed bundle). Signs inside-out last.
+- tests/test_macos_app.py (opt-in via PUNAKYNA_APP): empty environment works,
+  no library points outside the app, signature valid after running,
+  Postilaatikko handshake. Local ad-hoc build: 4/4; app 110 MB, DMG 63 MB.
+- .github/workflows/macos-app.yml: manual or tag only; Developer ID signing,
+  notarization, stapling, provenance attestation, GitHub Release with the
+  corresponding sources. Not yet run: signing secrets are not in this repo.
