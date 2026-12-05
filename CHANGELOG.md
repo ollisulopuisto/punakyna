@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.30 (2026-12-05)
+
+- **Pilkkukorjaukset (`PUNCT_COMMA_SUBORD`, `_RELATIVE`, `_RINNASTUS`,
+  `_MUTTA_VAAN`):** ehdotuksen alue alkaa nyt sanaa edeltävästä välistä,
+  joten ", koska" -korjauksen hyväksyminen tuottaa "kanssa, koska" eikä
+  "kanssa , koska" (jonka Voikko liputti ylimääräisenä välinä). Löytyi
+  Postilaatikosta. Alue ottaa mukaan vain välilyönnit, ei lainausmerkkiä
+  tai sulkua. Regressiotesti: `tests/test_comma_fix_applies_cleanly.py`.
+
 ## 0.1.29 (2026-12-05)
 
 - **macOS (`Punakynä.app`):** Self-contained Apple Silicon app bundle and DMG

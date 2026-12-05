@@ -628,3 +628,12 @@
   `README.md`, `ROADMAP.md`, `CHANGELOG.md`, and `TODO.md`. Next: merge PR,
   run `draft=true` workflow dispatch, verify signed/notarized DMG locally, and
   publish `v0.1.29` as Latest after owner confirmation.
+
+## 2026-12-05: pilkkukorjauksen alue kattaa edeltävän välin (v0.1.30)
+
+- ", <sana>" -korvaukset (SUBORD, RELATIVE, RINNASTUS, MUTTA_VAAN) jättivät
+  välilyönnin pilkun eteen, kun editori korvasi vain sanan. Alku on nyt
+  `_gap_start` (sanaa edeltävät välilyönnit mukaan, ei muita merkkejä).
+- 309 testiä läpi; eval: 0 väärää hälytystä / 41.
+- Seuraavaksi: julkaise 0.1.30 (macos-app.yml, tag v0.1.30), jotta
+  Postilaatikon päivittäjä hakee sen.
