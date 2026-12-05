@@ -1115,7 +1115,8 @@ def check_comma_subordinate(sent_text, offset, words, voikko, cache):
             continue
         out.append(Suggestion(
             rule='PUNCT_COMMA_SUBORD', category='style', severity='warning',
-            start=offset + tok.start, end=offset + tok.end,
+            start=offset + _gap_start(sent_text, words[i - 1].end, tok.start),
+            end=offset + tok.end,
             message=('Alistuskonjunktiolla "%s" alkava sivulause erotetaan '
                      'päälauseesta pilkulla (", %s").' % (tok.text, tok.text)),
             replacements=[', ' + tok.text]))
@@ -1162,6 +1163,14 @@ def _rel_next_is_superlative(voikko, cache, word):
                for a in _analyze(voikko, word, cache))
 
 
+def _gap_start(sent_text, prev_end, tok_start):
+    """Alku, josta ", <sana>" -korjaus korvaa: sanaa edeltava tyhja tila
+    mukaan, jottei korjaus jata valilyontia pilkun eteen ("kanssa , koska").
+    Vain valilyonnit; lainausmerkki tai sulku jaa koskematta."""
+    gap = sent_text[prev_end:tok_start]
+    return tok_start - (len(gap) - len(gap.rstrip()))
+
+
 def check_comma_relative(sent_text, offset, words, voikko, cache):
     out = []
     for i, tok in enumerate(words):
@@ -1188,7 +1197,8 @@ def check_comma_relative(sent_text, offset, words, voikko, cache):
             continue  # "joka paiva", "mika vuosi": maaraissana
         out.append(Suggestion(
             rule='PUNCT_COMMA_RELATIVE', category='style', severity='warning',
-            start=offset + tok.start, end=offset + tok.end,
+            start=offset + _gap_start(sent_text, words[i - 1].end, tok.start),
+            end=offset + tok.end,
             message=('Relatiivipronominilla "%s" alkava relatiivilause '
                      'erotetaan päälauseesta pilkulla (", %s").'
                      % (tok.text, tok.text)),
@@ -1275,7 +1285,8 @@ def check_comma_rinnastus(sent_text, offset, words, voikko, cache):
                 continue  # "silla kynalla": adessiivipronomini, ei konjunktio
         out.append(Suggestion(
             rule='PUNCT_COMMA_RINNASTUS', category='style', severity='warning',
-            start=offset + tok.start, end=offset + tok.end,
+            start=offset + _gap_start(sent_text, words[i - 1].end, tok.start),
+            end=offset + tok.end,
             message=('Kokonaisia päälauseita yhdistävän konjunktion "%s" '
                      'edellä on pilkku (", %s").' % (tok.text, tok.text)),
             replacements=[', ' + tok.text]))
@@ -1951,7 +1962,8 @@ def check_comma_mutta_vaan(sent_text, offset, words, voikko, cache):
             continue
         out.append(Suggestion(
             rule='PUNCT_COMMA_MUTTA_VAAN', category='style', severity='warning',
-            start=offset + tok.start, end=offset + tok.end,
+            start=offset + _gap_start(sent_text, words[i - 1].end, tok.start),
+            end=offset + tok.end,
             message=('Kokonaisia päälauseita erottavan konjunktion "%s" '
                      'edellä on pilkku (", %s").' % (tok.text, tok.text)),
             replacements=[', ' + tok.text]))

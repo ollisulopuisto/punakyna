@@ -394,3 +394,10 @@
 - v0.1.15 (2026-11-08): TYPO_RANGE_HYPHEN-tarkistusten tarkennukset (yhtälöt, ISSN-tunnukset). Katso AGENTS.md.
 
 - v0.1.16 (2026-11-08): yhtälösuoja sallii muuttujatermit (x+y) ja yläindeksieksponentit (x²). Katso AGENTS.md.
+
+## 2026-12-05: pilkkukorjauksen alue kattaa edeltävän välin (v0.1.30)
+
+- Tehty: ", <sana>" -korjaukset (SUBORD, RELATIVE, RINNASTUS, MUTTA_VAAN)
+  alkavat sanaa edeltävästä välistä (`_gap_start`), joten korjaus ei jätä
+  välilyöntiä pilkun eteen.
+- Seuraavaksi: julkaise 0.1.30 (tag v0.1.30 → macos-app.yml).
