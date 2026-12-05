@@ -217,9 +217,12 @@ Punakynä on jaettu paikallinen oikolukumoottori:
 5. **Selain** (`adapters/browser/`): laajennos + native messaging -isäntä;
    teksti ei koskaan selaimen HTTP:hen. Firefox ESR -E2E todennettu
    (kehitystason profiili, ks. docs/kykymatrisi.md).
-6. **macOS** (`adapters/macos/Punakyna.service/`): NSSpellServer-luonnos,
-   kääntämätön ja testaamaton - vaatii Macin (ks. docs/macos-integration.md
-   ja docs/kykymatrisi.md).
+6. **macOS** (`packaging/macos/`, `Punakynä.app`): itsenäinen,
+   Developer ID -allekirjoitettu ja notarisoitu arm64-sovelluspaketti ja DMG
+   (GitHub Releases, `.github/workflows/macos-app.yml`), jota Postilaatikko
+   asentaa ja käynnistää sisäisenä palveluna. Lisäksi erillinen
+   `NSSpellServer`-luonnos (`adapters/macos/Punakyna.service/`, kääntämätön,
+   ks. docs/macos-integration.md ja docs/kykymatrisi.md).
 
 Johdotusrajapinnan sijaintikäytäntö (lukittu): kaikki pinnat raportoivat
 Python-koodipisteitä; sovittimet muuntavat (esim. LO UTF-16,

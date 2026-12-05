@@ -7,3 +7,10 @@ dist/
 
 # OXT/macOS app native-library staging
 adapters/libreoffice/xproofreader/.ci-staging/
+
+# Backup and temporary files
+*~
+*.bak
+*.backup
+*.swp
+.DS_Store

@@ -235,7 +235,8 @@ def main():
         if 'libarchive' in lib:
             extra.append('libarchive')
         if 'libicu' in lib:
-            extra.append('icu4c@79')
+            m = re.search(r'\.(\d+)\.dylib$', lib)
+            extra.append('icu4c@%s' % m.group(1) if m else 'icu4c')
         if 'libzstd' in lib:
             extra.append('zstd')
         if 'liblz4' in lib:
@@ -275,7 +276,8 @@ def main():
         [sys.executable, os.path.join(HERE, 'bundle_native.py'),
          '--platform', 'macos', '--libs', STAGING_LIBS,
          '--dict', dict_src, '--licenses', STAGING_LIC])
-    sys.exit(r.returncode)
+    if r.returncode != 0:
+        sys.exit(r.returncode)
 
 
 if __name__ == '__main__':
