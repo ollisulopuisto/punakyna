@@ -11,8 +11,10 @@
    Kotus wordlists / Nykysuomen sanakirja data; Voikko's productive
    compounding accepts "eriomainen", "suomenkieli".
 4. Comma rules (että-clauses, main-clause boundary) once a truth set exists.
-5. Integration targets: CLI first; possible macOS service / postilaatikko
-   integration later (separate decision).
+5. Integration targets: CLI and embedded HTTP service (`--serve --port 0
+   --token-stdin --exit-with-parent`), plus signed/notarized `Punakynä.app`
+   macOS bundle for Postilaatikko (`.github/workflows/macos-app.yml`);
+   system-wide macOS `NSSpellServer` remains separate.
 6. Ship with voikko-fi 2.6 dictionary build instructions.
 
 ## v0.4.1 (rajapinnan turvakarkaistu ennen integraatioita)

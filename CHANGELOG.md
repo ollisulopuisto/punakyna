@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.29 (2026-12-05)
+
+- **macOS (`Punakynä.app`):** Self-contained Apple Silicon app bundle and DMG
+  (`packaging/macos/`) with relocatable Python 3.13, `libvoikko` dependency
+  closure, Finnish dictionary (`voikko-fi`), compiled Mach-O launcher,
+  Developer ID signing, Apple notarization, stapling, provenance attestation,
+  and GPL corresponding sources.
+- **Release CI (`.github/workflows/macos-app.yml`):** Fixed GitHub Actions
+  workflow-file rejection (`runner.temp` in job-level `env`), macOS Bash 3.2
+  `set -u` empty-array crash when publishing non-draft releases, `SystemExit(0)`
+  in `ci_collect_macos.py` aborting `build_app.py` during full release builds,
+  and hardcoded `icu4c@79` source lookup when Homebrew links another ICU major
+  version.
+- **Postilaatikko integration:** Added embedded service mode
+  (`--serve --port 0 --token-stdin --exit-with-parent`) and `punakyna` console
+  entry point (`uv tool install`).
+- **Rules:** Added `WORD_KUN_KUIN` (`ennen kuin` / `heti kun` fixed pairs).
+  Earlier 0.1.x rule history is documented in `TODO.md` and `AGENTS.md`.

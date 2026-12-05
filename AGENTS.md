@@ -604,3 +604,27 @@
 - .github/workflows/macos-app.yml: manual or tag only; Developer ID signing,
   notarization, stapling, provenance attestation, GitHub Release with the
   corresponding sources. Not yet run: signing secrets are not in this repo.
+
+## 2026-12-05: macOS release workflow and collector fixes
+
+- Fixed `.github/workflows/macos-app.yml` 0 s workflow-file failure on GitHub
+  Actions: `runner.temp` is not available in `jobs.<id>.env` (moved
+  `KEYCHAIN_PATH` setup into `$GITHUB_ENV` during certificate import, with
+  fallback in the `always()` cleanup step).
+- Fixed two downstream blockers that would have failed the release build once
+  the workflow started:
+  1. `adapters/libreoffice/xproofreader/ci_collect_macos.py` called
+     `sys.exit(r.returncode)` unconditionally at the end of `main()`, raising
+     `SystemExit(0)` inside `packaging/macos/build_app.py` (when run without
+     `--skip-sources`) before building the launcher, `Info.plist`, signature,
+     and DMG; also matched `icu4c@<major>` dynamically from the linked
+     `libicu*.dylib` instead of hardcoding `icu4c@79`.
+  2. `Publish the release` step expanded `"${FLAGS[@]}"` on an empty array under
+     `set -euo pipefail` in macOS `/bin/bash` (Bash 3.2), which crashes with
+     `FLAGS[@]: unbound variable` when `DRAFT=false`; replaced with explicit
+     `if [ "$DRAFT" = true ]` branches, `--target "$GITHUB_SHA"`, `--latest`,
+     and a tag-vs-`pyproject.toml` version guard.
+- Added regression tests in `tests/test_macos_packaging.py` and updated
+  `README.md`, `ROADMAP.md`, `CHANGELOG.md`, and `TODO.md`. Next: merge PR,
+  run `draft=true` workflow dispatch, verify signed/notarized DMG locally, and
+  publish `v0.1.29` as Latest after owner confirmation.
