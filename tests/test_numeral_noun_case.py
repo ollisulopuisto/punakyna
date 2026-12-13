@@ -46,3 +46,14 @@ def test_digit_numerals_correct_and_guarded():
               'Hän osti 1 005 kirjaa.', 'Hän osti 5. kirjan.',
               'Hän osti: 5 kirja (tuotekoodi).'):
         assert not hits(t), t
+
+
+def test_digit_arithmetic_operators_are_not_counted_nouns():
+    for text in ('Paljonko on 5 plus 3?', 'Vastaus on 5 miinus 2.',
+                 'Tulos on 5 plus −3.', 'Tulos on 5 miinus 0.'):
+        assert not hits(text), text
+
+
+def test_digit_count_before_non_operator_still_requires_partitive():
+    assert hits('Hän osti 5 kirja 3 eurolla.')
+    assert not hits('Hän osti 5 kirjaa 3 eurolla.')
