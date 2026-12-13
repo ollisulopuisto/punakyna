@@ -408,6 +408,8 @@ _NUM_NOM = {
 # Rajataan numerohaara tavallisiin 2–999 määriin. Vuosiluvut, ryhmitellyt
 # luvut, desimaalit, järjestysluvut ja tunnisteet jäävät tarkistuksen ulkopuolelle.
 _PLAIN_COUNT = re.compile(r'[2-9]|[1-9][0-9]{1,2}')
+_ARITHMETIC_WORDS = frozenset(('plus', 'miinus', 'kertaa'))
+_RIGHT_OPERAND = re.compile(r'[ \t\u00a0\u202f]+[+−-]?[0-9]')
 _NUM_CONTEXT_SKIP = frozenset((
     'kello', 'klo', 'numero', 'luku', 'sivu', 'kohta', 'pykälä',
     'vuonna', 'ja', 'tai', 'sekä',
@@ -441,6 +443,8 @@ def check_numeral_noun_case(sent_text, offset, words, voikko, cache):
             or any(c not in ' \t\u00a0\u202f' for c in sent_text[earlier.end:prev.start])
         ):
             continue  # muut kuin selvästi määrään viittaavat tilanteet
+        if digit and cur.lower in _ARITHMETIC_WORDS and _RIGHT_OPERAND.match(sent_text, cur.end):
+            continue  # luvun ja seuraavan luvun välissä on laskutoimitus
         cur_an = _analyze(voikko, cur.text, cache)
         if not _sg_nom_only(cur_an):
             continue
