@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.31 (2026-12-14)
+
+- `NUM_NOUN_CASE` huomauttaa nyt myös numeroilla kirjoitetun määrän jälkeen
+  olevasta nominatiivista (esim. "osti 5 kirja"). Tarkistus koskee irrallisia
+  kokonaislukuja 2–999 tavallisissa määrää ilmaisevissa yhteyksissä,
+  ei esimerkiksi järjestyslukuja tai yksikkölyhenteitä.
+
 ## 0.1.30 (2026-12-05)
 
 - **Pilkkukorjaukset (`PUNCT_COMMA_SUBORD`, `_RELATIVE`, `_RINNASTUS`,
