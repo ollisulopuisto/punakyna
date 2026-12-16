@@ -395,7 +395,7 @@ def check_sg_subject_plural_verb(sent_text, offset, words, voikko, cache, before
 # VISK §789 ("Viisi lasta ja viidellä lapsella"): yksikon nominatiivissa tai
 # partitiivissa olevan numeraalin kanssa laskettava on yksikon partitiivissa;
 # muissa sijoissa numeraali ja substantiivi kongruoivat. Rajattu: perusluvut
-# 2-19 omina sanoinaan, seuraava sana vain yksikon nominatiivina analysoituva
+# 2-19 omina sanoinaan tai rajattu numeroin kirjoitettu määrä; seuraava sana vain yksikon nominatiivina analysoituva
 # yleisnimi. "kuusi" ohitetaan (kuusi = myos puu), samoin sata/tuhat ym.
 _NUM_NOM = {
     'kaksi', 'kolme', 'neljä', 'viisi', 'seitsemän', 'kahdeksan', 'yhdeksän',
@@ -405,18 +405,42 @@ _NUM_NOM = {
 }
 
 
+# Rajataan numerohaara tavallisiin 2–999 määriin. Vuosiluvut, ryhmitellyt
+# luvut, desimaalit, järjestysluvut ja tunnisteet jäävät tarkistuksen ulkopuolelle.
+_PLAIN_COUNT = re.compile(r'[2-9]|[1-9][0-9]{1,2}')
+_NUM_CONTEXT_SKIP = frozenset((
+    'kello', 'klo', 'numero', 'luku', 'sivu', 'kohta', 'pykälä',
+    'vuonna', 'ja', 'tai', 'sekä',
+))
+# Pelkkä numero + substantiivi ei yksin osoita määrää ("Kuvassa 5 talo
+# näkyy"). Tarkista vain muutaman tavallisen, määrään sopivan verbin jälkeen.
+_COUNT_VERBS = frozenset((
+    'on', 'oli', 'osti', 'ostin', 'ostivat', 'myi', 'myin', 'myivät',
+    'löysi', 'löysin', 'löysivät', 'tilasi', 'tilasin', 'tilasivat',
+    'kirjoitti', 'kirjoitin', 'kirjoittanut',
+))
+
+
 def check_numeral_noun_case(sent_text, offset, words, voikko, cache):
     out = []
     for i, (prev, cur) in enumerate(zip(words, words[1:])):
-        if prev.lower not in _NUM_NOM:
+        digit = bool(_PLAIN_COUNT.fullmatch(prev.text))
+        if prev.lower not in _NUM_NOM and not digit:
             continue
-        if sent_text[prev.end:cur.start].strip():
-            continue  # valimerkki valissa ("kaksi, kolme")
+        gap = sent_text[prev.end:cur.start]
+        if gap.strip() or (digit and (not gap or not all(c in ' \t\u00a0\u202f' for c in gap))):
+            continue  # valimerkki tai numerohaaran rivinvaihto
         if cur.text[:1].isupper():
             continue  # nimi ("Kolme Viisasta")
-        if i > 0 and words[i - 1].lower in ('kello', 'klo', 'numero', 'luku', 'sivu',
-                                            'kohta', 'pykälä', 'vuonna', 'ja', 'tai', 'sekä'):
+        earlier = words[i - 1] if i else None
+        if earlier and earlier.lower in _NUM_CONTEXT_SKIP:
             continue  # kellonaika, numero + nimike, luettelo
+        if digit and (
+            earlier is None or earlier.lower not in _COUNT_VERBS
+            or not sent_text[earlier.end:prev.start]
+            or any(c not in ' \t\u00a0\u202f' for c in sent_text[earlier.end:prev.start])
+        ):
+            continue  # muut kuin selvästi määrään viittaavat tilanteet
         cur_an = _analyze(voikko, cur.text, cache)
         if not _sg_nom_only(cur_an):
             continue
