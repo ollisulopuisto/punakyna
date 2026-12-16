@@ -104,7 +104,7 @@ def _is_probably_name(tok):
     return tok.text[:1].isupper()
 
 
-def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None):
+def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None, suggestion_cache=None):
     out = []
     for tok in tokens:
         if not tok.is_word:
@@ -132,7 +132,13 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None):
                 continue
         elif voikko.spell(w):
             continue
-        suggs = voikko.suggest(w) or []
+        if suggestion_cache is None:
+            suggs = voikko.suggest(w) or []
+        else:
+            # Keep only the displayed alternatives. Cache empty results too.
+            suggs = suggestion_cache.get(w)
+            if suggs is None:
+                suggs = suggestion_cache[w] = (voikko.suggest(w) or [])[:3]
         if _is_probably_name(tok):
             out.append(Suggestion(
                 rule='SPELL_UNKNOWN', category='spelling', severity='info',
@@ -176,6 +182,7 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
     out: List[Suggestion] = []
     cache = {}
     spell_cache = {}
+    suggestion_cache = {}
     style_out = []
     style_allowed = profile.enabled and not excluded_text(text)
     pos = 0
@@ -218,7 +225,7 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
             ))
             tpos = tidx + tlen
         if use_spelling:
-            out += _spelling_suggestions(sent_text, s_off, toks, voikko, spell_cache)
+            out += _spelling_suggestions(sent_text, s_off, toks, voikko, spell_cache, suggestion_cache)
         if use_rules:
             out += run_rules(sent_text, s_off, toks, voikko, cache,
                              before=text[max(0, s_off - 40):s_off])
