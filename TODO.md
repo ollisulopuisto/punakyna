@@ -1,15 +1,11 @@
 # TODO
 
-- In review (2026-12-05): Punakynä.app + DMG for macOS (packaging/macos/) +
-  release workflow fix (.github/workflows/macos-app.yml, ci_collect_macos.py):
-  korjattu GitHub Actionsin 0 s workflow-hylkäys (`runner.temp` job-tason
-  `env`:ssä), macOS Bash 3.2 `set -u` tyhjän taulukon kaatuminen
-  ei-luonnosjulkaisussa, `ci_collect_macos.py`:n `SystemExit(0)` joka katkaisi
-  `build_app.py`:n kesken täyden julkaisurakennuksen, sekä kovakoodattu
-  `icu4c@79` lähdehaussa. Regressiotestit: `tests/test_macos_packaging.py`.
-  Seuraavaksi PR:n yhdistämisen jälkeen: luonnosajo (`draft=true`), DMG:n
-  allekirjoituksen ja notaroinnin tarkistus Macilla, ja ensimmäinen julkinen
-  Latest-julkaisu Postilaatikon asentajalle.
+- Done (2026-12-05, #66): Punakynä.app + DMG for macOS (packaging/macos/)
+  ja julkaisutyönkulku (.github/workflows/macos-app.yml). v0.1.29 ja v0.1.30
+  (Latest) julkaistu 2026-12-05. Tarkistettu Macilla 2026-12-16: v0.1.30:n
+  DMG ja sen sisältämä sovellus ovat Developer ID -allekirjoitettuja,
+  notarisoituja ja nidottuja (stapled); SHA256 täsmää. Tarkistamatta:
+  sovelluksen ajo DMG:ltä Postilaatikon kanssa.
 - Open: Postilaatikon päivittäjä Punakynä.appille (tarkistaa allekirjoituksen
   ja attestaation) - Postilaatikon repossa.
 - Done (2026-12-04): asennettavissa komennoksi: `uv tool install

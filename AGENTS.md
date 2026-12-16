@@ -603,7 +603,8 @@
   Postilaatikko handshake. Local ad-hoc build: 4/4; app 110 MB, DMG 63 MB.
 - .github/workflows/macos-app.yml: manual or tag only; Developer ID signing,
   notarization, stapling, provenance attestation, GitHub Release with the
-  corresponding sources. Not yet run: signing secrets are not in this repo.
+  corresponding sources. First run 2026-12-05 (see below); signing secrets
+  are in the repo.
 
 ## 2026-12-05: macOS release workflow and collector fixes
 
@@ -625,9 +626,13 @@
      `if [ "$DRAFT" = true ]` branches, `--target "$GITHUB_SHA"`, `--latest`,
      and a tag-vs-`pyproject.toml` version guard.
 - Added regression tests in `tests/test_macos_packaging.py` and updated
-  `README.md`, `ROADMAP.md`, `CHANGELOG.md`, and `TODO.md`. Next: merge PR,
-  run `draft=true` workflow dispatch, verify signed/notarized DMG locally, and
-  publish `v0.1.29` as Latest after owner confirmation.
+  `README.md`, `ROADMAP.md`, `CHANGELOG.md`, and `TODO.md`.
+- Merged as #66. The workflow then ran green and published v0.1.29 and
+  v0.1.30 (Latest) on 2026-12-05.
+- 2026-12-16: v0.1.30 checked on a Mac: SHA256.txt matches; the DMG and the
+  app inside are Developer ID signed, notarized and stapled (`spctl`
+  accepted, `stapler validate`, `codesign --verify --deep --strict`).
+  Not checked: running the app from the DMG with Postilaatikko.
 
 ## 2026-12-05: pilkkukorjauksen alue kattaa edeltävän välin (v0.1.30)
 
