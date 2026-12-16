@@ -408,8 +408,11 @@ _NUM_NOM = {
 # Rajataan numerohaara tavallisiin 2–999 määriin. Vuosiluvut, ryhmitellyt
 # luvut, desimaalit, järjestysluvut ja tunnisteet jäävät tarkistuksen ulkopuolelle.
 _PLAIN_COUNT = re.compile(r'[2-9]|[1-9][0-9]{1,2}')
-_ARITHMETIC_WORDS = frozenset(('plus', 'miinus', 'kertaa'))
-_RIGHT_OPERAND = re.compile(r'[ \t\u00a0\u202f]+[+−-]?[0-9]')
+# Rivinsisäinen väli: välilyönti, sarkain, sitova ja kapea sitova väli.
+_INLINE_GAP = re.compile('[ \t\u00a0\u202f]+')
+# "kertaa" ei tarvitse ohitusta: se on partitiivi, joten sääntö ei koske siihen.
+_ARITHMETIC_WORDS = frozenset(('plus', 'miinus'))
+_RIGHT_OPERAND = re.compile(_INLINE_GAP.pattern + '[+−-]?[0-9]')
 _NUM_CONTEXT_SKIP = frozenset((
     'kello', 'klo', 'numero', 'luku', 'sivu', 'kohta', 'pykälä',
     'vuonna', 'ja', 'tai', 'sekä',
@@ -430,7 +433,7 @@ def check_numeral_noun_case(sent_text, offset, words, voikko, cache):
         if prev.lower not in _NUM_NOM and not digit:
             continue
         gap = sent_text[prev.end:cur.start]
-        if gap.strip() or (digit and (not gap or not all(c in ' \t\u00a0\u202f' for c in gap))):
+        if gap.strip() or (digit and not _INLINE_GAP.fullmatch(gap)):
             continue  # valimerkki tai numerohaaran rivinvaihto
         if cur.text[:1].isupper():
             continue  # nimi ("Kolme Viisasta")
@@ -439,8 +442,7 @@ def check_numeral_noun_case(sent_text, offset, words, voikko, cache):
             continue  # kellonaika, numero + nimike, luettelo
         if digit and (
             earlier is None or earlier.lower not in _COUNT_VERBS
-            or not sent_text[earlier.end:prev.start]
-            or any(c not in ' \t\u00a0\u202f' for c in sent_text[earlier.end:prev.start])
+            or not _INLINE_GAP.fullmatch(sent_text, earlier.end, prev.start)
         ):
             continue  # muut kuin selvästi määrään viittaavat tilanteet
         if digit and cur.lower in _ARITHMETIC_WORDS and _RIGHT_OPERAND.match(sent_text, cur.end):

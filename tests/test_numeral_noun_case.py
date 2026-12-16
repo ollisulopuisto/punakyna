@@ -50,7 +50,8 @@ def test_digit_numerals_correct_and_guarded():
 
 def test_digit_arithmetic_operators_are_not_counted_nouns():
     for text in ('Paljonko on 5 plus 3?', 'Vastaus on 5 miinus 2.',
-                 'Tulos on 5 plus −3.', 'Tulos on 5 miinus 0.'):
+                 'Tulos on 5 plus −3.', 'Tulos on 5 miinus 0.',
+                 'Vastaus on 5 kertaa 3.'):
         assert not hits(text), text
 
 
