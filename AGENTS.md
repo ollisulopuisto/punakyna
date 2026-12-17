@@ -14,6 +14,7 @@
 - Bolt (2026-11-08): Suorituskykyoptimointi tehty `punakyna/rules.py`:ssa säännölle `check_typography` (merkkisisältötarkistukset `in` ennen regex-hakuja `%`, `€/$ /£`, `.` ja `-`; sääntökohtainen suoritusnopeutus ~64,0 %, koko putken latenssi -11,3 %).
 - Bolt (2026-11-09): Suorituskykyoptimointi tehty `punakyna/pipeline.py`:ssa oikeinkirjoitustarkistukselle (`_spelling_suggestions` tallentaa ja lukee `voikko.spell`-tulokset dokumenttikohtaiseen `spell_cache`-sanakirjaan; sääntökohtainen suoritusnopeutus ~60,1 %, koko putken latenssi -11,2 %).
 - Bolt (2026-11-10): Suorituskykyoptimointi tehty `punakyna/rules.py`:ssa säännölle `check_active_perfect_passive_participle` (varhainen poistuminen TU/TY-pääteportilla ennen `_analyze`- ja `_passive_only_participle_verb`-kutsuja; portti irrottaa ensin mahdollisen liitepartikkelin `_split_tu_clitic`-apufunktiolla, jotta "mentykin"-muodot eivät karkaa tarkistukselta. Mitattu sääntökohtainen suoritusnopeutus ~77,5 % on alkuperäisestä suorasta pääteportista; liitteiden irrotuksen vaikutusta ei ole mitattu).
+- Bolt (2026-12-17): `pipeline.py` caches the first three Voikko spelling alternatives per exact token within a document, including empty results. Keep per-occurrence offsets and independently owned replacement lists.
 - Precision first: a new rule must not add false alarms on eval/smoke_clean.jsonl.
   If a rule cannot be made clean-set-safe, leave it out or mark it severity=info.
 - Finnish user-facing strings are checked against Kielitoimiston sanakirja
