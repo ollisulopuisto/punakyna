@@ -1,5 +1,6 @@
 # TODO
 
+- Done (2026-12-18): #67:n pilkkukorjausten merkkialue testattu neljällä säännöllä, neljällä välilyöntimuodolla ja UTF-16:ssa kahden koodiyksikön emojin sisältävällä etuliitteellä.
 - Done (2026-12-17): Voikko-korjausehdotukset lasketaan samalle sanamuodolle kerran dokumentissa. Keinotekoinen 100 toiston näyte: 94,77 ms → 8,74 ms; verrokissa ei eroa. Ehdotukset ja merkkisijainnit säilyvät.
 - Done (2026-12-05, #66): Punakynä.app + DMG for macOS (packaging/macos/)
   ja julkaisutyönkulku (.github/workflows/macos-app.yml). v0.1.29 ja v0.1.30
