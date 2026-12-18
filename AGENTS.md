@@ -1,5 +1,6 @@
 # Agent instructions
 
+- Bolt (2026-12-18): `tests/test_comma_replacement_spans.py` verifies the exact comma quick-fix span for #67 across all four affected rules.
 - Read README.md, ROADMAP.md and TODO.md before starting work.
 - All changes as PRs. Never push to main directly. Never merge; the human merges.
 - Run `python -m pytest tests/` and `python eval/evaluate.py` before opening a PR.
