@@ -23,6 +23,31 @@ def test_negation_number():
     assert 'NEG_NUMBER' not in rules_for('Minä en mene.')
 
 
+def _neg_number(text):
+    return [(text[s.start:s.end], s.replacements)
+            for s in check_text(text, use_spelling=False) if s.rule == 'NEG_NUMBER']
+
+
+def test_negation_number_with_dotted_letters():
+    # Taulukko oli kirjoitettu ilman ääkkösiä: "minä", "sinä" ja "hän" eivät
+    # osuneet koskaan, ja "he ei" sai korjaukseksi olemattoman muodon "eivat".
+    assert _neg_number('He ei tule.') == [('ei', ['eivät'])]
+    assert _neg_number('Minä eivät tule.') == [('eivät', ['en'])]
+    assert _neg_number('Minä ei tule.') == [('ei', ['en'])]
+    assert _neg_number('Sinä ei tule.') == [('ei', ['et'])]
+    assert _neg_number('Hän eivät tule.') == [('eivät', ['ei'])]
+    for ok in ('Minä en tule.', 'Sinä et tule.', 'Hän ei tule.', 'He eivät tule.'):
+        assert _neg_number(ok) == []
+
+
+def test_negation_number_needs_the_pronoun_as_the_only_subject():
+    for ok in ('Se olin minä, ei hän.', 'Syyllisiä olivat he, ei me.',
+               'Sinä ja minä emme tiedä.', 'Hän ja sinä ette tiedä.',
+               'Sekä sinä että minä emme tiedä.'):
+        assert _neg_number(ok) == [], ok
+    assert _neg_number('Tiesin, että he ei tule.') == [('ei', ['eivät'])]
+
+
 def test_olla_agreement():
     assert 'SV_AGREEMENT' in rules_for('Julkiset menot on kasvaneet.')
     assert 'SV_AGREEMENT' in rules_for('Kissat on pöydällä.')

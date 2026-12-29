@@ -1,5 +1,9 @@
 # Agent instructions
 
+- 2026-12-29 (`claude/negation-pronouns-with-dots`, off `main` `d3efee9`):
+  `NEG_NUMBER` now matches `minä`/`sinä`/`hän` and suggests `eivät`, not `eivat`;
+  it skips a contrast after a comma and a coordinated subject. See TODO.md.
+
 - 2026-12-29 (`feat/verify-all-sources-and-more-rules`, off `main` `d3efee9`):
   Promoted the last 2 `chapter`-status rules (`STYLE_PERSON`, `DOUBLE_WORD`) to
   HTTP-200 `verified` (**61 rules: 57 verified, 0 chapter, 4 engine**). Expanded

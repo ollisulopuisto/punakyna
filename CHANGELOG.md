@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `NEG_NUMBER` finds a wrong negation after `minä`, `sinä` and `hän` too
+  (`"Minä ei tule"` → `en`), and corrects `"He ei"` to `eivät`; it suggested
+  `eivat`. It no longer flags a contrast after a comma (`"Se olin minä, ei hän"`)
+  or a coordinated subject (`"Sinä ja minä emme"`).
 - **100% verified non-engine rule sources (61 rules: 57 `verified`, 0 `chapter`, 4 `engine`):**
   - Promoted `STYLE_PERSON` (`teitittely-oletteko-kokeillut-tata/`) and
     `DOUBLE_WORD` (`VISK §1736`) to HTTP-200 `verified`.
