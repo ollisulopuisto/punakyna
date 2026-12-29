@@ -145,6 +145,7 @@ def test_space_before_punct():
         ('Olen iloinen !', '!'),
         ('Hän sanoi : tervetuloa.', ':'),
         ('Ensimmäinen osa ; toinen osa.', ';'),
+        ('Minä asun Turussa .', '.'),
     ):
         res = hits(text, 'TYPO_SPACE_BEFORE_PUNCT')
         assert len(res) == 1 and res[0].replacements == [fix], text
@@ -156,6 +157,8 @@ def test_space_before_punct():
         'Moi :-)',
         'Suhde on 5 : 3.',
         'palkka := palkka-vero;',
+        'Asetukset ovat .env-tiedostossa.',
+        'Ja sitten ...',
     ):
         assert not hits(clean, 'TYPO_SPACE_BEFORE_PUNCT'), clean
 
@@ -195,8 +198,11 @@ def test_dash_hyphen():
 def test_sita_huolimatta():
     res = hits('Hän teki sen sitä huolimatta.', 'WORD_SITA_HUOLIMATTA')
     assert len(res) == 1 and res[0].replacements == ['siitä']
+    res2 = hits('Hän lähti sitä riippumatta.', 'WORD_SITA_HUOLIMATTA')
+    assert len(res2) == 1 and res2[0].replacements == ['siitä']
     assert not hits('Hän teki sen siitä huolimatta.', 'WORD_SITA_HUOLIMATTA')
     assert not hits('Huolimatta sateesta lähdimme.', 'WORD_SITA_HUOLIMATTA')
+    assert not hits('Hän lähti siitä riippumatta.', 'WORD_SITA_HUOLIMATTA')
 
 
 def test_pleonasm():
@@ -254,6 +260,14 @@ def test_postp_pron_case():
         ('Me kanssa menimme.', 'Meidän kanssamme'),
         ('Hän oli minä mielestä oikeassa.', 'minun mielestäni'),
         ('He mielestä asia on selvä.', 'Heidän mielestään'),
+        ('Hän asuu minä luona.', 'minun luonani'),
+        ('Olen sinä puolella.', 'sinun puolellasi'),
+        ('Tämä on hän takia.', 'hänen takiaan'),
+        ('Tein sen sinä vuoksi.', 'sinun vuoksesi'),
+        ('Tulimme he jälkeen.', 'heidän jälkeensä'),
+        ('Istuimme minä edessä.', 'minun edessäni'),
+        ('Hän meni me luokse.', 'meidän luoksemme'),
+        ('Teimme sen hän puolesta.', 'hänen puolestaan'),
     ):
         res = hits(text, 'POSTP_PRON_CASE')
         assert len(res) == 1 and res[0].severity == 'error' and res[0].replacements == [fix], text
@@ -262,8 +276,30 @@ def test_postp_pron_case():
         'Hän oli minun mielestäni oikeassa.',
         'Heidän mielestään asia on selvä.',
         'Minä tulin mukaan.',
+        'Hän mukaan lukien kaikki tulivat.',
     ):
         assert not hits(clean, 'POSTP_PRON_CASE'), clean
+
+
+def test_etta_question_and_ks():
+    for text in (
+        'En tiedä, että tuleeko hän.',
+        'Kysyin, että missä hän asuu.',
+        'Ihmettelen, että miksi hän lähti.',
+    ):
+        res = hits(text, 'STYLE_ETTA_QUESTION')
+        assert len(res) == 1 and res[0].severity == 'style', text
+        fixed = text[:res[0].start] + res[0].replacements[0] + text[res[0].end:]
+        assert not hits(fixed, 'STYLE_ETTA_QUESTION'), fixed
+    for clean in (
+        'En tiedä, tuleeko hän.',
+        'Kysyin, missä hän asuu.',
+        'Hän sanoi, että sataa.',
+        'En tiedä, että mitä vain tapahtuu.',
+    ):
+        assert not hits(clean, 'STYLE_ETTA_QUESTION'), clean
+    assert hits('Katu on ks kartta.', 'TYPO_ABBR_DOT')[0].replacements == ['ks.']
+    assert not hits('Katu on ks. kartta.', 'TYPO_ABBR_DOT')
 
 
 def test_more_intransitive_perfect_and_sanapari():

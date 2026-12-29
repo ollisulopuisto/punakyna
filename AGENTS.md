@@ -1,5 +1,19 @@
 # Agent instructions
 
+- 2026-12-29 (`feat/more-rules-and-visk-sources`, off `main` `d577c9c`):
+  Promoted last 2 `chapter`-status new rules to HTTP-200 `verified`:
+  `POSTP_PRON_CASE` (VISK §687, §691; expanded to 13 genitive postpositions,
+  all 78 generated forms Voikko-verified, skipping `mukaan lukien/luettuna`)
+  and `WORD_SITA_HUOLIMATTA` (VISK §696; also covers `riippumatta`). Added
+  `STYLE_ETTA_QUESTION` (`"En tiedä, että tuleeko hän."`, verified
+  `konjunktiot-ihmettelin-etta-selviaako-asia`). Expanded
+  `TYPO_SPACE_BEFORE_PUNCT` (stray space before `.`, skipping `...`/`.env`)
+  and `TYPO_ABBR_DOT` (`ks`). 61 rules total; `rules.py` 951 lines.
+  24-article fi.wikipedia sweep (88,274 words): 11/11 true hits, 0 FP.
+  294 non-socket tests pass, smoke eval 0/41 false alarms, ruff F clean.
+  Next: verify older `chapter` sources (`STYLE_PERSON`, `DOUBLE_WORD`) or pick
+  the next high-precision batch.
+
 - 2026-12-29 (`feat/more-rules-and-verified-sources`, stacked on #72):
   Added `TYPO_NUM_HYPHEN` (`1990 luvulla` → `1990-luvulla`, `20 vuotias` →
   `20-vuotias`, verified), `TYPO_PAREN_SPACE` (`( esimerkki )` →
