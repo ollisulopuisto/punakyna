@@ -150,8 +150,9 @@ _SANAPARI_APART = {
     'ennenpitkää': 'ennen pitkää', 'näinollen': 'näin ollen', 'senverran': 'sen verran', 'kertakaikkiaan': 'kerta kaikkiaan',
     'tarkalleenottaen': 'tarkalleen ottaen',
 }
+_SANAPARI_APART_FULL = {**_SANAPARI_APART, **{k + s: v + s for k, v in _SANAPARI_APART.items() for s in _TU_CLITICS}}
 _SANAPARI_JOIN = {('jälki', 'käteen'): 'jälkikäteen', ('poikki', 'päin'): 'poikkipäin', ('poikki', 'puolin'): 'poikkipuolin', ('poikki', 'teloin'): 'poikkiteloin', ('yli', 'päänsä'): 'ylipäänsä'}
-_SANAPARI_TRIG = frozenset(_SANAPARI_APART) | frozenset(k[0] for k in _SANAPARI_JOIN)
+_SANAPARI_TRIG = frozenset(_SANAPARI_APART_FULL) | frozenset(k[0] for k in _SANAPARI_JOIN)
 _TO_KUIN = _fs('aivan ikään niin samoin sama samaa samanlainen samanarvoinen erilainen ennen')
 _TO_KUN = _fs('heti silloin sitten asti jälkeen kerran')
 _PLEONASM = (
@@ -192,7 +193,7 @@ _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
 _RE_COMMA_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö])(,)(?=[A-Za-zÅÄÖåäö])')
 _RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])|(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)(\.)(?![\w.])')
-_RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!])(?=[A-Za-zÅÄÖåäö])')
+_RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!;])(?=[A-Za-zÅÄÖåäö])')
 _PRON_GEN_POSS = (
     ('minä', 'minun', 'ni', 'ni'), ('sinä', 'sinun', 'si', 'si'), ('hän', 'hänen', 'an', 'än'),
     ('me', 'meidän', 'mme', 'mme'), ('te', 'teidän', 'nne', 'nne'), ('he', 'heidän', 'an', 'än'),
@@ -215,7 +216,7 @@ _POSTP_KEYS = _fs('kanssa mielestä luona luokse puolella puolesta takia vuoksi 
 _RE_NUM_HY = re.compile(r'(?<!\w)(\d*0)[ \t]+(luvu(?:lla|lle|lta|ssa|sta|n|t|ja|ina|issa|ista|ihin|illa|ille|ilta)|luku)(?![\w])|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)')
 _RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
 _RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
-_RE_DASH_HY = re.compile(r'(?<=[^\s+\-*/=(])( - )(?=[^\s+\-*/=0-9])')
+_RE_DASH_HY = re.compile(r'(?<=[^\s+\-*/=(])( --? )(?=[^\s+\-*/=0-9])')
 
 
 # --- Apufunktiot ---
@@ -534,13 +535,15 @@ def _check_fulltext_typo(text, offset, has_digit):
         out += [Suggestion('TYPO_SPACE_BEFORE_PUNCT', 'style', 'warning', offset + m.start(), offset + m.end(),
                            f'Välimerkin "{m.group(2) or m.group(4)}" eteen ei tule välilyöntiä.', [m.group(2) or m.group(4)])
                 for m in _RE_SP_BEFORE.finditer(text)]
-    if '?' in text or '!' in text:
+    if '?' in text or '!' in text or ';' in text:
         out += [Suggestion('TYPO_PUNCT_SPACE', 'style', 'warning', offset + m.start(1), offset + m.end(1),
                            f'Välimerkin "{m.group(1)}" jälkeen tulee välilyönti.', [m.group(1) + ' '])
-                for m in _RE_PUNCT_SP.finditer(text) if not _url_or_email(text, m.start(), m.end())]
-    if ' - ' in text:
+                for m in _RE_PUNCT_SP.finditer(text)
+                if not _url_or_email(text, m.start(), m.end())
+                and not (m.group(1) == ';' and '&' in text[max(0, m.start() - 12):m.start()])]
+    if ' - ' in text or ' -- ' in text:
         out += [Suggestion('TYPO_DASH_HYPHEN', 'style', 'style', offset + m.start(1), offset + m.end(1),
-                           'Ajatusviivana käytetään pidempää viivaa (" – "), ei yhdysmerkkiä (" - ").', [' \u2013 '])
+                           'Ajatusviivana käytetään pidempää viivaa (" – "), ei yhdysmerkkiä.', [' \u2013 '])
                 for m in _RE_DASH_HY.finditer(text) if not _url_or_email(text, m.start(), m.end())]
     if '(' in text:
         out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
@@ -838,7 +841,7 @@ def _r_comma_mita_sita(c):
 
 def _r_sanapari(c):
     for i, low in enumerate(c.low):
-        if fixed := _SANAPARI_APART.get(low):
+        if fixed := _SANAPARI_APART_FULL.get(low):
             t = c.words[i]
             c.add(t.start, t.end, f'Kiteytynyt sanapari kirjoitetaan erilleen: "{fixed}".', [_case_like(t.text, fixed)], rule='TYPO_SANAPARI')
         elif i + 1 < len(c.words) and c.empty[i] and (fixed := _SANAPARI_JOIN.get((low, c.low[i + 1]))):

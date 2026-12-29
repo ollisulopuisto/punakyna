@@ -4,6 +4,15 @@
   `NEG_NUMBER` now matches `minä`/`sinä`/`hän` and suggests `eivät`, not `eivat`;
   it skips a contrast after a comma and a coordinated subject. See TODO.md.
 
+- 2026-12-29 (`feat/verify-all-sources-and-more-rules`, off `main` `d3efee9`):
+  Promoted the last 2 `chapter`-status rules (`STYLE_PERSON`, `DOUBLE_WORD`) to
+  HTTP-200 `verified` (**61 rules: 57 verified, 0 chapter, 4 engine**). Expanded
+  `TYPO_PUNCT_SPACE` (`;`, skipping URLs/`&...;`), `TYPO_DASH_HYPHEN` (` -- `),
+  and `TYPO_SANAPARI` (clitics, e.g. `Kokoajanhan` → `Koko ajanhan`). Synced
+  `README.md`. 24-article fi.wikipedia sweep (88,274 words): 6/6 true hits,
+  0 FP. 294 non-socket tests pass, smoke eval 0/41 false alarms, ruff F clean.
+  Next: evaluate on a larger clean/error corpus or continue targeted polish.
+
 - 2026-12-29 (`feat/more-rules-and-visk-sources`, off `main` `d577c9c`):
   Promoted last 2 `chapter`-status new rules to HTTP-200 `verified`:
   `POSTP_PRON_CASE` (VISK §687, §691; expanded to 13 genitive postpositions,
