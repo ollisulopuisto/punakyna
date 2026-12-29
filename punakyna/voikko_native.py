@@ -195,6 +195,12 @@ class NativeVoikko:
         self._L.voikko_free_mor_analysis(arr)
         return out
 
+    def native_handle(self):
+        """Palauta (handle, library) -pari lainaamista varten, tai None suljetulle."""
+        if getattr(self, '_h', None):
+            return (self._h, self._L)
+        return None
+
     def terminate(self):
         if getattr(self, '_h', None):
             self._L.voikkoTerminate(self._h)

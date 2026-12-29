@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.1.32 (2026-12-29)
+
+- **Refactor (`punakyna/rules.py`):** Cut `rules.py` from 2,000 to **865 lines**
+  (748 non-blank, **−56.8%**) using a precomputed per-sentence `_Ctx` (shared
+  lowercase tokens, word set, gaps, whitespace flags, and `add()` emitter),
+  compact frozenset tables, and unified morphology predicates while preserving
+  all existing guards, public exports, and test contracts.
+- **Performance (`punakyna/pipeline.py`, `punakyna/rules.py`):**
+  - Added bounded cross-call caches (`_ANALYZE_CACHE`, `_SPELL_CACHE`,
+    `_SUGGEST_CACHE`) for the default singleton Voikko instance under
+    `_ENGINE_LOCK` (caller-supplied Voikko instances stay isolated).
+  - Gated every trigger-dependent rule with O(1) word-set / punctuation checks,
+    skipped closed-class non-adjectives in `ATTR_AGREEMENT`, moved hot-path
+    imports to module level, and skipped `VoikkoGC` on blank text.
+  - Benchmark (72-line, 2,187-char doc): 24.70 ms → **10.79 ms cold** (2.3×)
+    and **3.38 ms warm** (7.3×); warm single sentence 0.490 ms → **0.096 ms**
+    (5.1×).
+- **Memory (`punakyna/rules.py`, `punakyna/pipeline.py`, `punakyna/style.py`,
+  `punakyna/voikko_gc.py`):**
+  - Stripped unused Voikko analysis keys (`WORDBASES`, `STRUCTURE`, etc.) in
+    `_slim_analyses()`, interned keys and repeated morphological values, and
+    stored immutable tuples instead of lists (also routed `style.py` through
+    `_analyze()` so it stays slim).
+  - Lowered cache caps to `(4096, 8192, 1024)` and cached only top-3
+    suggestions per misspelled word as a tuple (including empty results).
+    Note on #70 reconciliation: for the default singleton engine
+    (`voikko is None`), `_SUGGEST_CACHE` deliberately widens #70's per-document
+    `suggestion_cache` to a bounded cross-call cache (evicting the oldest
+    quarter past 1,024 entries) while keeping caller-supplied engines isolated
+    with fresh per-call caches and preserving independent `replacements` lists
+    and the `suggestion_cache` parameter name.
+  - Added `slots=True` to `Suggestion`, `_Tok`, and `GcError`.
+  - Streamed `voikko.sentences(text)` directly (no upfront `sentences`/`spans`
+    lists), skipped `own_spans` when empty, and replaced `dataclasses.asdict()`
+    with a direct dict comprehension in `suggestions_as_dicts()`.
+  - Allowed `VoikkoGC` to borrow the `NativeVoikko` handle/library via the
+    named `backend_voikko.get_native_handle()` accessor (avoids a duplicate
+    `voikkoInit()` in `ctypes-native` mode; `close()` never terminates a
+    borrowed handle).
+  - Measured (`tracemalloc`): analyze cache for 142 words `211.6 KB` →
+    **`82.5 KB`** (**−61%**; worst-case cap `~24.5 MB` → **`~2.4 MB`**);
+    10× doc `331.1 / 387.5 KB` → **`194.0 / 234.2 KB`** (**−41% current,
+    −40% peak**); 44 KB doc peak `1,274.7 KB` → **`863.1 KB`** (**−32%**);
+    `NativeVoikko` + shared `VoikkoGC` adds `+1.08 MB` RSS instead of `+4.30 MB`.
+- **New rules (10 added, 57 total in registry, 0 false alarms on smoke clean set):**
+  - `TYPO_UNIT_SPACE` (`10kg` → `10 kg`, incl. `ms`, `min`, SI/measurement units)
+  - `TYPO_ABBR_NO_DOT` (`klo.` / `nro.` / `hlö.` → `klo` / `nro` / `hlö`,
+    full-text pass because Voikko splits sentences at the dot; verified against
+    `lyhenteet-pisteettomat`)
+  - `TYPO_SPACE_BEFORE_PUNCT` (no space before `?`, `!`, `;`, `:`; skips
+    emoticons and math ratios)
+  - `TYPO_PUNCT_SPACE` (missing space after `?` or `!`; skips URLs/emails)
+  - `TYPO_DASH_HYPHEN` (`" - "` → `" – "`, `style`; skips bullets and math;
+    verified against `ajatusviiva`)
+  - `PUNCT_COMMA_SPACE` (`tuli,ja` → `tuli, ja`; skips decimals, URLs, emails)
+  - `WORD_SITA_MUKAA` (`sitä mukaan kuin/kun` → `sitä mukaa kuin/kun`)
+  - `WORD_SITA_HUOLIMATTA` (`sitä huolimatta` → `siitä huolimatta`)
+  - `WORD_DOUBLE_COMP` (`enemmän parempi` → `parempi`)
+  - `STYLE_PLEONASM` (`kuten esimerkiksi`, `siksi koska`,
+    `siinä tapauksessa jos`, `siitä huolimatta vaikka`, `style`)
+  - Expanded `TYPO_SANAPARI` (`ylipäänsä`, `kaiken lisäksi`, `totta kai`,
+    `alun perin`, `suurin piirtein`, `muun muassa`, `sen sijaan`,
+    `joka tapauksessa`, `viime kädessä`, `niin sanottu`, `viime aikoina`,
+    `samaan aikaan`, `siitä huolimatta`, `sen takia`, `sitä paitsi`,
+    `kaiken kaikkiaan`, `ennen kaikkea`, `niin ikään`, `loppujen lopuksi`).
+    Also fixed single-word sentences (e.g. `"Itseasiassa."`) to run
+    `TYPO_SANAPARI`.
+
 ## 0.1.31 (2026-12-14)
 
 - `NUM_NOUN_CASE` huomauttaa nyt myös numeroilla kirjoitetun määrän jälkeen
