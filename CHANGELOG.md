@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **5 new verified rules + 6 rule expansions (66 rules: 62 `verified`, 0 `chapter`, 4 `engine`):**
+  - Added `ADPOS_PRON_PART` (`ilman minä` → `ilman minua`, `sinä varten` →
+    `sinua varten`, `vailla minä` → `vailla minua`; `error`, VISK §692, §699,
+    §1234).
+  - Added `TYPO_CURRENCY_ORDER` (`€10` / `€ 10` / `€1 000` → `10 €` /
+    `1 000 €`; `warning`, `rahasummat`).
+  - Added `TYPO_DATE_MONTH_CASE` (`15. tammikuu` → `15. tammikuuta`; `warning`,
+    `ajanilmaukset-paivays-ja-vuosiluku`, runs on full text because Voikko
+    splits sentences after day ordinals).
+  - Added `TYPO_SLASH_SPACE` (`km / h` → `km/h`, `€ / kg` → `€/kg`,
+    `l / min` → `l/min`; `warning`, `vinoviiva`).
+  - Added `STYLE_JA_TAI` (`ja/tai` / `ja / tai` → `tai`; `style`,
+    `konjunktiot-merkintatapa-ja-tai`).
+  - Fixed `NEG_CONNEGATIVE` gap for plural/jussive negative imperatives
+    (`älkää`, `älköön`, `älkööt`, `älkäämme`; VISK §118): now flags
+    `"Älkää tee sitä."` and `"Älkää tulkaa tänne."` while allowing
+    `"Älkää tehkö"`, `"Älköön tehtäkö"`, `"Älä tee"`.
+  - Expanded `NUM_NOUN_CASE` to catch plural nominative after numerals 2–19 and
+    digits 2–999 (`"Kaksi talot"`, `"Kolme lapset"`, `"Hän osti 5 kirjat"`).
+  - Expanded `TYPO_DATE_FORMAT` to flag leading zeros in ascending Finnish
+    dates (`03.04.2025` / `1.02.2025` → `3.4.2025` / `1.2.2025`, `style`).
+  - Expanded `TYPO_NUM_HYPHEN` with 29 common digit-compound adjective stems
+    (`henkinen`, `kerroksinen`, `osainen`, `metrinen`, `litrainen`, `ovinen`,
+    `kielinen`, etc.).
+  - Expanded `WORD_DOUBLE_COMP` beyond singular nominative (skipping plural
+    partitive homographs like `"enemmän parempia ideoita"`) and
+    `TYPO_ABBR_DOT` with `vrt` (`vrt.`).
+
 - `NEG_NUMBER` finds a wrong negation after `minä`, `sinä` and `hän` too
   (`"Minä ei tule"` → `en`), and corrects `"He ei"` to `eivät`; it suggested
   `eivat`. It no longer flags a contrast after a comma (`"Se olin minä, ei hän"`)

@@ -73,9 +73,10 @@ _DIGITS = frozenset('0123456789')
 _FIN_MOODS = _fs('indicative conditional potential')
 _POSS_END = ('ni', 'si', 'nsa', 'nsä', 'mme', 'nne')
 _OLLA_3P = _fs('on ovat')
+_NEG_IMP_PL = _fs('älkää älköön älkööt älkäämme älkääkö älköönkö älköötkö')
 _NEG_SG = _fs('en et ei enko etko eiko älä ettei')
-_NEG_PL = _fs('emme ette eivät emmekö ettekö eivätkö älkää etteivät')
-_KIELTO = _fs('en et ei emme ette eivat enko etko eiko emmeko etteko eivatko ettei etteivat ala alkaa alkoon alkoot')
+_NEG_PL = _fs('emme ette eivät emmekö ettekö eivätkö etteivät') | _NEG_IMP_PL
+_KIELTO = _fs('en et ei emme ette eivat enko etko eiko emmeko etteko eivatko ettei etteivat ala alkaa alkoon alkoot älä älkää älköön älkööt älkäämme')
 _NEG_ALL = _NEG_SG | _NEG_PL | _KIELTO
 _NEG_CLITICS = ('kaan', 'ko', 'ka', 'han', 'pa', 's')
 _NEG_3RD = _fs('ei eivät eikö eivätkö')
@@ -164,7 +165,7 @@ _PLEONASM = (
 _PLEONASM_TRIG = _fs('kuten siksi siinä siitä')
 _JOHTO_VERBS = 'sanoi|sanoo|kysyi|kysyy|vastasi|vastaa|totesi|toteaa|kertoi|kertoo|huomautti|huomauttaa|lisäsi|lisää|jatkoi|jatkaa|kommentoi|selitti|selittää|väitti|väittää|ilmoitti|ilmoittaa|tiedotti|kirjoitti|kirjoittaa|huudahti|lausahti|toisti|myönsi|myöntää|väiteli|arveli|arvioi|paalutti|pahoitteli|kiitti'
 _DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°C|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
-_ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom', 'ks')
+_ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom', 'ks', 'vrt')
 
 _RE_ORD_BEFORE = re.compile(r'\d+\.\s*$')
 _RE_COORD_BEFORE = re.compile(r'(?:^|\s)(?:ja|sekä|tai|eli|että)(?:\s|$)')
@@ -175,11 +176,12 @@ _RE_XP = re.compile(r'\[Xp\]([^\[]+)\[X\]')
 _RE_JOHTO = re.compile(r'(.)[”"](\s+)(?:(\w+)\s+)?(' + _JOHTO_VERBS + r')\b')
 _RE_PERCENT = re.compile(r'(?<![\w.,/%-])(\d+(?:,\d+)?)(%)(?!\w)')
 _RE_CURRENCY = re.compile(r'(?<![\w.,/-])(\d+(?:,\d+)?)([€$£])(?![\w])')
+_RE_CURRENCY_PRE = re.compile(r'(?<![\w.,/\-])(€)[ \t\u00a0]?((?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?)(?![\w/\-]|,\d|\.\d)')
 _RE_UNIT_SP = re.compile(r'(?<![\w.,/\-])(\d+(?:,\d+)?)(kg|mg|cm|mm|km|dl|cl|ml|ms|min|kW|MW|kHz|MHz|GHz|Hz|dB|°C|m²|m³|m2|m3|m|l|g|V)(?!\w)')
 _RE_CLOCK_COLON = re.compile(r'\b(klo|kello) (\d{1,2}):(\d{2})(?![\d:])', re.I)
 _RE_CLOCK_ZERO = re.compile(r'\b(klo|kello) (0\d)(?:\.(\d{2}))?(?![\d:,]|\.\d)', re.I)
 _RE_DEC_PT = re.compile(r'(?<![\w.,/:\-])(\d{1,3})\.(\d{1,2})(?=' + _DEC_UNITS + r'(?![\w]))', re.I)
-_RE_ABBR = re.compile(r'(?<![\w.-])(esim|jne|tms|yms|huom|ks)(?![\w.:-])', re.I)
+_RE_ABBR = re.compile(r'(?<![\w.-])(esim|jne|tms|yms|huom|ks|vrt)(?![\w.:-])', re.I)
 _RE_ABBR_NODOT = re.compile(r'(?<![\w.])(klo|nro|hlö)\.(?=\s+\S)', re.I)
 _RE_NUMG5 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{4,8})(?!\d)(?![.,:;/\-]\d)')
 _RE_NUMG4 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{3})(?=' + _DEC_UNITS + r'(?![\w]))')
@@ -191,6 +193,10 @@ _RE_EQ_RHS = re.compile(r'[A-Za-zÅÄÖåäö]\d*(?:[+\-*/^][A-Za-zÅÄÖåäö]
 _RE_ID_SUF = re.compile(r'-(numero|tunnus|nro|koodi)$')
 _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{2}[:.]\d{2})')
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
+_RE_DATE_ZERO = re.compile(r'(?<![\w/.\-])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(\d{4})(?![\w/\-]|\.\d)')
+_RE_DATE_MONTH = re.compile(r'(?<![\w.,/\-])([1-9]|[12]\d|3[01])\.([ \t\u00a0]+)(tammikuu|helmikuu|maaliskuu|huhtikuu|toukokuu|kesäkuu|heinäkuu|elokuu|syyskuu|lokakuu|marraskuu|joulukuu)(?![\w\-])')
+_RE_SLASH_SP = re.compile(r'(?<![\w/])(km|m|g|kg|l|€|e|kpl)[ \t]+/[ \t]+(h|s|l|g|kg|min|vrk|kk|kpl|hlö|pv|v|vuosi)(?![\w/])')
+_RE_JA_TAI = re.compile(r'(?<![\w/])(ja)(?:[ \t]+/[ \t]+|/)(tai)(?![\w/])', re.I)
 _RE_COMMA_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö])(,)(?=[A-Za-zÅÄÖåäö])')
 _RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])|(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)(\.)(?![\w.])')
 _RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!;])(?=[A-Za-zÅÄÖåäö])')
@@ -213,7 +219,21 @@ _POSTP_PRON = {
     for nom, gen, sb, sf in _PRON_GEN_POSS
 }
 _POSTP_KEYS = _fs('kanssa mielestä luona luokse puolella puolesta takia vuoksi jälkeen edessä takana mukaan alla')
-_RE_NUM_HY = re.compile(r'(?<!\w)(\d*0)[ \t]+(luvu(?:lla|lle|lta|ssa|sta|n|t|ja|ina|issa|ista|ihin|illa|ille|ilta)|luku)(?![\w])|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)')
+_PRON_PART = {'minä': 'minua', 'sinä': 'sinua', 'hän': 'häntä', 'me': 'meitä', 'te': 'teitä', 'he': 'heitä'}
+_ADPOS_PART_PRE = _fs('ilman vailla vaille')
+_ADPOS_PART_POST = _fs('varten vailla vaille')
+_ADPOS_PART_KEYS = _ADPOS_PART_PRE | _ADPOS_PART_POST
+_NUM_HY_STEMS = (
+    'henki|kerroksi|osai|metri|litrai|kiloi|sentti|milli|tunti|päiväi|viikkoi|kuukauti|'
+    'kertai|paikkai|huonei|kulmai|sivui|rivi|astei|grammai|voltti|watti|tuumai|'
+    'vetoi|ovi|pyöräi|kieli|vaihei|väri'
+)
+_RE_NUM_HY = re.compile(
+    r'(?<!\w)(\d*0)[ \t]+(luvu(?:lla|lle|lta|ssa|sta|n|t|ja|ina|issa|ista|ihin|illa|ille|ilta)|luku)(?![\w])'
+    r'|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)'
+    r'|(?<!\w)(\d+)[ \t]+((?:' + _NUM_HY_STEMS + r')(?:nen|sen|sta|stä|sella|sellä|selle|selta|seltä|sessa|sessä|sesta|sestä|seen|set|sia|siä|sien|silla|sillä|sille|silta|siltä|sissa|sissä|sista|sistä|siin|sena|senä|seksi))(?!\w)'
+)
+_NUM_HY_HINT = ('luv', 'vuot', 'luku', 'inen', 'isen', 'ista', 'istä', 'iset', 'isia', 'isiä', 'iseen', 'isella', 'isellä', 'isessa', 'isessä', 'isesta', 'isestä', 'isilta', 'isiltä', 'isille', 'isilla', 'isillä', 'isiin', 'isena', 'isenä', 'iseksi', 'nen', 'sen')
 _RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
 _RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
 _RE_DASH_HY = re.compile(r'(?<=[^\s+\-*/=(])( --? )(?=[^\s+\-*/=0-9])')
@@ -275,6 +295,10 @@ def _sg_nom_only(an):
     return bool(an) and all(a.get('CLASS') == 'nimisana' and a.get('NUMBER') == 'singular' and a.get('SIJAMUOTO') == 'nimento' for a in an)
 
 
+def _pl_nom_only(an):
+    return bool(an) and all(a.get('CLASS') == 'nimisana' and a.get('NUMBER') == 'plural' and a.get('SIJAMUOTO') == 'nimento' for a in an)
+
+
 def _only_num(an, classes, skip_part=False, no_poss=False):
     if not an:
         return None
@@ -325,7 +349,9 @@ def _r_double_word(c):
             c.add(cur.start, cur.end, f'Sana "{cur.text}" toistuu peräkkäin.', rule='DOUBLE_WORD', cat='grammar', sev='error')
 
 
-def _conneg_ok(an, plural):
+def _conneg_ok(an, plural, imp_pl=False):
+    if imp_pl:
+        return any(a.get('CLASS') == 'teonsana' and '[Tk]' in (a.get('FSTOUTPUT') or '') and a.get('NEGATIVE') in ('true', True) for a in an)
     for a in an:
         fst, cls = a.get('FSTOUTPUT') or '', a.get('CLASS')
         if '[Tk]' in fst or '[Ll][Rt]' in fst or (a.get('PERSON') == '4' and a.get('NEGATIVE') == 'true'):
@@ -342,15 +368,18 @@ def _conneg_ok(an, plural):
 def _r_negation(c):
     for i, low in enumerate(c.low):
         if low in _NEG_SG or low in _NEG_PL:
-            tok, plural = c.words[i], low in _NEG_PL
+            tok, plural, imp_pl = c.words[i], low in _NEG_PL, low in _NEG_IMP_PL
             for nxt in c.words[i + 1:i + 4]:
                 if ',' in c.text[tok.end:nxt.start]:
                     break
                 an = c.an(nxt.text)
                 if not any((a.get('CLASS') == 'teonsana' and ('[Tt]' in (a.get('FSTOUTPUT') or '') or '[Tk]' in (a.get('FSTOUTPUT') or ''))) or a.get('PERSON') == '4' or (a.get('CLASS') == 'laatusana' and ('[Ll][Ru]' in (a.get('FSTOUTPUT') or '') or '[Ll][Rt]' in (a.get('FSTOUTPUT') or ''))) for a in an):
                     continue
-                if not _conneg_ok(an, plural):
-                    c.add(nxt.start, nxt.end, 'Kieltoverbin liittomuoto: kieltoverbin kanssa käytetään konnegatiivia (esim. "en tiennyt", "emme tienneet", ei "en tienneet").', rule='NEG_CONNEGATIVE', cat='grammar', sev='error')
+                if not _conneg_ok(an, plural, imp_pl=imp_pl):
+                    msg = (f'Kielteisen käskymuodon "{tok.text}" kanssa pääverbissä käytetään -ko/-kö-konnegatiivia (esim. "älkää tehkö", "älkää menkö").'
+                           if imp_pl else
+                           'Kieltoverbin liittomuoto: kieltoverbin kanssa käytetään konnegatiivia (esim. "en tiennyt", "emme tienneet", ei "en tienneet").')
+                    c.add(nxt.start, nxt.end, msg, rule='NEG_CONNEGATIVE', cat='grammar', sev='error')
                 break
         # Pilkku ("olin minä, ei hän") ja rinnastus ("sinä ja minä emme") eivät ole virheitä.
         if (i + 1 < len(c.words) and (want := _PRON_KIELTO.get(low)) and c.low[i + 1] in _KIELTO_PERS and c.low[i + 1] != want
@@ -418,7 +447,7 @@ def _r_num_noun_case(c):
         if digit and c.low[i + 1] in _ARITH_WORDS and _RE_RIGHT_OP.match(c.text, cur.end):
             continue
         can = c.an(i + 1)
-        if _sg_nom_only(can) and not _has_proper(can) and not any(a.get('POSSESSIVE') for a in can):
+        if (_sg_nom_only(can) or _pl_nom_only(can)) and not _has_proper(can) and not any(a.get('POSSESSIVE') for a in can):
             c.add(cur.start, cur.end, f'Numeraalin "{prev.text}" jälkeen laskettava on yksikön partitiivissa (esim. "kolme lasta"), ei nominatiivissa.', rule='NUM_NOUN_CASE', cat='grammar')
 
 
@@ -572,6 +601,18 @@ def _check_fulltext_typo(text, offset, has_digit):
             if 0 < a <= 31 and 0 < b <= 31:
                 repl = [f'{a}.{b}.{y}'] if a > 12 >= b else [f'{b}.{a}.{y}'] if b > 12 >= a else []
                 out.append(Suggestion('TYPO_DATE_FORMAT', 'style', 'warning', offset + m.start(), offset + m.end(), 'Suomenkielisessä tekstissä päiväys merkitään pistein, ei kauttaviivoin ("3.4.2025").', repl))
+    if '.' in text:
+        for m in _RE_DATE_ZERO.finditer(text):
+            d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if 1800 <= y <= 2199 and (m.group(1)[0] == '0' or m.group(2)[0] == '0'):
+                fix = f'{d}.{mo}.{y}'
+                out.append(Suggestion('TYPO_DATE_FORMAT', 'style', 'style', offset + m.start(), offset + m.end(),
+                                      f'Suomenkielisessä päiväyksessä ei yleensä käytetä etunollia ("{fix}"). Ohje on suositus.', [fix]))
+        if 'kuu' in low:
+            out += [Suggestion('TYPO_DATE_MONTH_CASE', 'grammar', 'warning', offset + m.start(), offset + m.end(),
+                               f'Päiväyksessä kuukauden nimi on partitiivissa ("{m.group(1)}.{m.group(2)}{m.group(3)}ta").',
+                               [f'{m.group(1)}.{m.group(2)}{m.group(3)}ta'])
+                    for m in _RE_DATE_MONTH.finditer(text)]
     for m in _RE_NUMG5.finditer(text):
         num, prev = m.group(1), text[max(0, m.start() - 24):m.start()].rstrip().rsplit(' ', 1)[-1]
         if not (_RE_NUMG_COMP.match(text, m.end()) or (len(prev) >= 2 and prev.isalpha() and prev.isupper()) or (len(num) == 5 and text[m.end():].lstrip(' \u00a0')[:1].isupper())):
@@ -593,10 +634,22 @@ def check_typography(sent_text, offset, clock=False):
             out += [Suggestion('TYPO_PERCENT_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), 'Numeron ja prosenttimerkin väliin tulee välilyönti ("10 %").', [m.group(1) + '\u00a0%']) for m in _RE_PERCENT.finditer(sent_text)]
         if '€' in sent_text or '$' in sent_text or '£' in sent_text:
             out += [Suggestion('TYPO_CURRENCY_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), 'Numeron ja rahayksikön tunnuksen väliin tulee välilyönti ("29,90 €").', [m.group(1) + '\u00a0' + m.group(2)]) for m in _RE_CURRENCY.finditer(sent_text)]
+        if '€' in sent_text:
+            for m in _RE_CURRENCY_PRE.finditer(sent_text):
+                if not _url_or_email(sent_text, m.start(), m.end()):
+                    num = m.group(2).replace(' ', '\u00a0')
+                    out.append(Suggestion('TYPO_CURRENCY_ORDER', 'style', 'warning', offset + m.start(), offset + m.end(),
+                                          f'Suomenkielisessä tekstissä rahayksikön tunnus kirjoitetaan numeron jälkeen ("{num}\u00a0€").',
+                                          [f'{num}\u00a0€']))
         out += [Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), f'Numeron ja mittayksikön väliin tulee välilyönti ("{m.group(1)} {m.group(2)}").', [f'{m.group(1)}\u00a0{m.group(2)}']) for m in _RE_UNIT_SP.finditer(sent_text)]
-        if 'luv' in low or 'vuot' in low or 'luku' in low:
+        if any(k in low for k in _NUM_HY_HINT):
             for m in _RE_NUM_HY.finditer(sent_text):
-                num, tail = (m.group(1), m.group(2)) if m.group(1) is not None else (m.group(3), m.group(4))
+                if m.group(1) is not None:
+                    num, tail = m.group(1), m.group(2)
+                elif m.group(3) is not None:
+                    num, tail = m.group(3), m.group(4)
+                else:
+                    num, tail = m.group(5), m.group(6)
                 fix = f'{num}-{tail}'
                 out.append(Suggestion('TYPO_NUM_HYPHEN', 'style', 'warning', offset + m.start(), offset + m.end(),
                                       f'Numeron ja yhdyssanan loppuosan väliin tulee yhdysmerkki ("{fix}").', [fix]))
@@ -621,6 +674,17 @@ def check_typography(sent_text, offset, clock=False):
                 out.append(Suggestion('TYPO_RANGE_HYPHEN', 'style', 'warning', offset + m.start(), offset + m.end(), f'Lukujen rajakohtien ja osapuolten tulosten välissä käytetään ajatusviivaa ("{fix}"), ei yhdysmerkkiä.', [fix]))
     if '"' in sent_text:
         out += [Suggestion('TYPO_QUOTE_MARK', 'style', 'warning', offset + m.start(), offset + m.end(), 'Suomenkielisessä tekstissä käytetään kaarevia lainausmerkkejä (””), ei suoria lainausmerkkejä (").', ['\u201d']) for m in _RE_QUOTE.finditer(sent_text)]
+    if '/' in sent_text:
+        if ' / ' in sent_text:
+            out += [Suggestion('TYPO_SLASH_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
+                               f'Yksisanaisten yksiköiden välistä vinoviivaa ei ympäröidä välilyönneillä ("{m.group(1)}/{m.group(2)}").',
+                               [f'{m.group(1)}/{m.group(2)}'])
+                    for m in _RE_SLASH_SP.finditer(sent_text) if not _url_or_email(sent_text, m.start(), m.end())]
+        if 'ja' in low and 'tai' in low:
+            out += [Suggestion('STYLE_JA_TAI', 'style', 'style', offset + m.start(), offset + m.end(),
+                               'Neutraalissa asiatyylissä "ja/tai"-ilmauksen sijaan riittää yleensä pelkkä "tai".',
+                               [_case_like(m.group(1), 'tai')])
+                    for m in _RE_JA_TAI.finditer(sent_text) if not _url_or_email(sent_text, m.start(), m.end())]
     if ',' in sent_text:
         out += [Suggestion('PUNCT_COMMA_SPACE', 'style', 'warning', offset + m.start(1), offset + m.end(1), 'Pilkun jälkeen tulee välilyönti (", ").', [', '])
                 for m in _RE_COMMA_SP.finditer(sent_text) if not _url_or_email(sent_text, m.start(), m.end())]
@@ -867,7 +931,7 @@ def _r_word_collocations(c):
             c.add(t.start, t.end, f'Vakiintunut sanaliitto on "siitä {nlow}", ei "sitä {nlow}".', [_case_like(t.text, 'siitä')], rule='WORD_SITA_HUOLIMATTA')
         elif low == 'enemmän':
             an = c.an(i + 1)
-            if an and all(a.get('CLASS') == 'laatusana' and a.get('COMPARISON') == 'comparative' and a.get('SIJAMUOTO') == 'nimento' and a.get('NUMBER') == 'singular' for a in an):
+            if an and all(a.get('CLASS') == 'laatusana' and a.get('COMPARISON') == 'comparative' and not (a.get('NUMBER') == 'plural' and a.get('SIJAMUOTO') == 'osanto') for a in an):
                 a, b = c.words[i], c.words[i + 1]
                 c.add(a.start, b.end, f'Kaksoiskomparatiivi: käytä pelkkää vertailumuotoa ("{b.text}").', [b.text], rule='WORD_DOUBLE_COMP')
 
@@ -889,6 +953,23 @@ def _r_postp_pron(c):
             a, b = c.words[i], c.words[i + 1]
             c.add(a.start, b.end, f'Postposition "{b.text}" kanssa pronomini on genetiivissä ja vaatii omistusliitteen: "{fix}".',
                   [_case_like(a.text, fix)], rule='POSTP_PRON_CASE', cat='grammar', sev='error')
+
+
+def _r_adpos_pron_part(c):
+    for i in range(len(c.words) - 1):
+        if not c.empty[i]:
+            continue
+        l1, l2 = c.low[i], c.low[i + 1]
+        if l1 in _ADPOS_PART_PRE and (part := _PRON_PART.get(l2)):
+            a, b = c.words[i], c.words[i + 1]
+            fix = f'{a.text} {part}'
+            c.add(a.start, b.end, f'Adposition "{a.text}" kanssa persoonapronomini on partitiivissa: "{fix}".',
+                  [fix], rule='ADPOS_PRON_PART', cat='grammar', sev='error')
+        elif l2 in _ADPOS_PART_POST and (part := _PRON_PART.get(l1)):
+            a, b = c.words[i], c.words[i + 1]
+            fix = f'{_case_like(a.text, part)} {b.text}'
+            c.add(a.start, b.end, f'Adposition "{b.text}" kanssa persoonapronomini on partitiivissa: "{fix}".',
+                  [fix], rule='ADPOS_PRON_PART', cat='grammar', sev='error')
 
 
 _PRON_KEYS, _PERF_KEYS = frozenset(_PRON_VERB_REQ), frozenset(_OLLA_NON3) | _fs('ole')
@@ -950,6 +1031,8 @@ def run_rules(sent_text, offset, tokens, voikko, cache, before=''):
         _r_pleonasm(c)
     if w & _POSTP_KEYS:
         _r_postp_pron(c)
+    if w & _ADPOS_PART_KEYS:
+        _r_adpos_pron_part(c)
     _r_lowercase_names(c)
     out += c.out
     if w & _PERF_KEYS:

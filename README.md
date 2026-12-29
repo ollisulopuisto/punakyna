@@ -45,7 +45,7 @@ joita Voikko ei kata, ja kytkettävän neurotason myöhempää käyttöä varten
    tarkkuus ensin -säännöt kongruenssi-, kieltoverbi-, pilkku-, typografia-,
    adpositio-, sanapari- ja aakkosellisuusvirheisiin. Koko kattavuus ja
    vahvistetut lähteet: [docs/coverage-map.md](docs/coverage-map.md)
-   (61 rekisteröityä sääntöä: 57 lähteellistä `verified`, 4 moottorisääntöä).
+   (66 rekisteröityä sääntöä: 62 lähteellistä `verified`, 4 moottorisääntöä).
    Kuukausi-/viikonpäivä-/vuodenaika-osumat (`CAP_COMMON_NOUN`) ovat aina
    `style`-tasoa eivätkä liputa sanakirjassa erisnimeksi tunnistettua sanaa.
 4. **Neurotaso** (`punakyna/neural.py`, oletuksena pois) — rajapinta
