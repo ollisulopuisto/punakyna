@@ -129,7 +129,7 @@ _KUIN_ALLOW = _fs('ikään ennen toisin samoin aivan niin')
 _LV_CONJ = _fs('että jos kun ja tai mutta vaan sillä koska vaikka kuin niin eli sekä vai jotta mikäli')
 _LJA_CONJ = _fs('ja sekä tai')
 _GEN_SKIP = _fs('tahansa hyvänsä vain')
-_IQ_MATRIX = _fs('kysyä tietää arvata veikata ennustaa kuulla miettiä pohtia ihmetellä päätellä selvittää muistaa unohtaa ymmärtää kertoa nähdä huomata arvella tuumia määritellä tutkia selvitellä arvioida katsoa päättää testata arpoa tarkistaa tarkastella harkita')
+_IQ_MATRIX = _fs('kysyä tietää tiedustella arvata veikata ennustaa kuulla miettiä pohtia ihmetellä päätellä selvittää muistaa unohtaa ymmärtää kertoa nähdä huomata arvella tuumia määritellä tutkia selvitellä arvioida katsoa päättää testata arpoa tarkistaa tarkastella harkita')
 _IQ_QWORDS = _fs('kuka ken kenet kenestä kenellä kenelle kenen keneltä keneen keneksi mikä mitä minkä missä mistä mihin millä mille miltä miksi miten milloin kuinka kumpi kumman kummassa kummasta kumpaan kummalla kummalle kummalta millainen millaista minkälainen monenko')
 _TITLES = _fs('toimitusjohtaja johtaja päällikkö lehtori rehtori professori dosentti dekaani ekonomi maisteri tohtori lisensiaatti insinööri arkkitehti opettaja neuvos puheenjohtaja sihteeri kapteeni valmentaja päätoimittaja yliopettaja apulaisprofessori tutkija pääjohtaja konsuli ministeri arkkienkeli piispa rovasti pastori ylilääkäri lääkäri hammaslääkäri asessori esimies varatuomari ft')
 _KUTEN_BREAK = _fs('ja sillä mutta kun joka eikä tai että koska')
@@ -162,7 +162,7 @@ _PLEONASM = (
 _PLEONASM_TRIG = _fs('kuten siksi siinä siitä')
 _JOHTO_VERBS = 'sanoi|sanoo|kysyi|kysyy|vastasi|vastaa|totesi|toteaa|kertoi|kertoo|huomautti|huomauttaa|lisäsi|lisää|jatkoi|jatkaa|kommentoi|selitti|selittää|väitti|väittää|ilmoitti|ilmoittaa|tiedotti|kirjoitti|kirjoittaa|huudahti|lausahti|toisti|myönsi|myöntää|väiteli|arveli|arvioi|paalutti|pahoitteli|kiitti'
 _DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°C|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
-_ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom')
+_ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom', 'ks')
 
 _RE_ORD_BEFORE = re.compile(r'\d+\.\s*$')
 _RE_COORD_BEFORE = re.compile(r'(?:^|\s)(?:ja|sekä|tai|eli|että)(?:\s|$)')
@@ -177,7 +177,7 @@ _RE_UNIT_SP = re.compile(r'(?<![\w.,/\-])(\d+(?:,\d+)?)(kg|mg|cm|mm|km|dl|cl|ml|
 _RE_CLOCK_COLON = re.compile(r'\b(klo|kello) (\d{1,2}):(\d{2})(?![\d:])', re.I)
 _RE_CLOCK_ZERO = re.compile(r'\b(klo|kello) (0\d)(?:\.(\d{2}))?(?![\d:,]|\.\d)', re.I)
 _RE_DEC_PT = re.compile(r'(?<![\w.,/:\-])(\d{1,3})\.(\d{1,2})(?=' + _DEC_UNITS + r'(?![\w]))', re.I)
-_RE_ABBR = re.compile(r'(?<![\w.-])(esim|jne|tms|yms|huom)(?![\w.:-])', re.I)
+_RE_ABBR = re.compile(r'(?<![\w.-])(esim|jne|tms|yms|huom|ks)(?![\w.:-])', re.I)
 _RE_ABBR_NODOT = re.compile(r'(?<![\w.])(klo|nro|hlö)\.(?=\s+\S)', re.I)
 _RE_NUMG5 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{4,8})(?!\d)(?![.,:;/\-]\d)')
 _RE_NUMG4 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{3})(?=' + _DEC_UNITS + r'(?![\w]))')
@@ -190,15 +190,27 @@ _RE_ID_SUF = re.compile(r'-(numero|tunnus|nro|koodi)$')
 _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{2}[:.]\d{2})')
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
 _RE_COMMA_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö])(,)(?=[A-Za-zÅÄÖåäö])')
-_RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])')
+_RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])|(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)(\.)(?![\w.])')
 _RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!])(?=[A-Za-zÅÄÖåäö])')
+_PRON_GEN_POSS = (
+    ('minä', 'minun', 'ni', 'ni'), ('sinä', 'sinun', 'si', 'si'), ('hän', 'hänen', 'an', 'än'),
+    ('me', 'meidän', 'mme', 'mme'), ('te', 'teidän', 'nne', 'nne'), ('he', 'heidän', 'an', 'än'),
+)
+_POSTP_SPECS = (
+    ('kanssa', 'kanssa', True, None), ('mielestä', 'mielestä', False, None),
+    ('luona', 'luona', True, None), ('luokse', 'luokse', True, 'luokseen'),
+    ('puolella', 'puolella', True, None), ('puolesta', 'puolesta', True, None),
+    ('takia', 'takia', True, None), ('vuoksi', 'vuokse', True, 'vuokseen'),
+    ('jälkeen', 'jälkee', False, 'jälkeensä'), ('edessä', 'edessä', False, None),
+    ('takana', 'takana', True, None), ('mukaan', 'mukaa', True, 'mukaansa'),
+    ('alla', 'alla', True, None),
+)
 _POSTP_PRON = {
-    ('minä', 'kanssa'): 'minun kanssani', ('sinä', 'kanssa'): 'sinun kanssasi', ('hän', 'kanssa'): 'hänen kanssaan',
-    ('me', 'kanssa'): 'meidän kanssamme', ('te', 'kanssa'): 'teidän kanssanne', ('he', 'kanssa'): 'heidän kanssaan',
-    ('minä', 'mielestä'): 'minun mielestäni', ('sinä', 'mielestä'): 'sinun mielestäsi', ('hän', 'mielestä'): 'hänen mielestään',
-    ('me', 'mielestä'): 'meidän mielestämme', ('te', 'mielestä'): 'teidän mielestänne', ('he', 'mielestä'): 'heidän mielestään',
+    (nom, postp): f'{gen} {p3 if (nom in ("hän", "he") and p3) else stem + (sb if back else sf)}'
+    for postp, stem, back, p3 in _POSTP_SPECS
+    for nom, gen, sb, sf in _PRON_GEN_POSS
 }
-_POSTP_KEYS = _fs('kanssa mielestä')
+_POSTP_KEYS = _fs('kanssa mielestä luona luokse puolella puolesta takia vuoksi jälkeen edessä takana mukaan alla')
 _RE_NUM_HY = re.compile(r'(?<!\w)(\d*0)[ \t]+(luvu(?:lla|lle|lta|ssa|sta|n|t|ja|ina|issa|ista|ihin|illa|ille|ilta)|luku)(?![\w])|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)')
 _RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
 _RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
@@ -515,9 +527,10 @@ def _check_fulltext_typo(text, offset, has_digit):
     if '.' in text and ('klo.' in low or 'nro.' in low or 'hlö.' in low):
         out += [Suggestion('TYPO_ABBR_NO_DOT', 'spelling', 'warning', offset + m.start(), offset + m.end(),
                            f'Sisälyhenteen "{m.group(1).lower()}" perään ei tule pistettä.', [m.group(1)]) for m in _RE_ABBR_NODOT.finditer(text)]
-    if any(ch in text for ch in '?!;:'):
+    if any(ch in text for ch in '?!;:.'):
         out += [Suggestion('TYPO_SPACE_BEFORE_PUNCT', 'style', 'warning', offset + m.start(), offset + m.end(),
-                           f'Välimerkin "{m.group(2)}" eteen ei tule välilyöntiä.', [m.group(2)]) for m in _RE_SP_BEFORE.finditer(text)]
+                           f'Välimerkin "{m.group(2) or m.group(4)}" eteen ei tule välilyöntiä.', [m.group(2) or m.group(4)])
+                for m in _RE_SP_BEFORE.finditer(text)]
     if '?' in text or '!' in text:
         out += [Suggestion('TYPO_PUNCT_SPACE', 'style', 'warning', offset + m.start(1), offset + m.end(1),
                            f'Välimerkin "{m.group(1)}" jälkeen tulee välilyönti.', [m.group(1) + ' '])
@@ -754,12 +767,27 @@ def _r_comma_list_ja(c):
         c.add(c.words[i - 1].end, c.words[i].start, f'Luettelon viimeisen osan {t}-sanan edella ei kayteta pilkkua.', [f' {t}'], rule='PUNCT_COMMA_LIST_JA')
 
 
+def _is_iq_word(c, i):
+    ql = c.low[i]
+    return ql in _IQ_QWORDS or (len(ql) >= 4 and ql.endswith(('ko', 'kö')) and any(a.get('CLASS') == 'teonsana' for a in c.an(i)))
+
+
 def _r_comma_indirect_q(c):
     for i in range(1, len(c.words) - 1):
-        ql = c.low[i]
-        is_q = ql in _IQ_QWORDS or (len(ql) >= 4 and ql.endswith(('ko', 'kö')) and any(a.get('CLASS') == 'teonsana' for a in c.an(i)))
-        if is_q and c.empty[i - 1] and c.low[i + 1] not in _GEN_SKIP and any(a.get('CLASS') == 'teonsana' and a.get('BASEFORM') in _IQ_MATRIX for a in c.an(i - 1)):
+        if _is_iq_word(c, i) and c.empty[i - 1] and c.low[i + 1] not in _GEN_SKIP and any(a.get('CLASS') == 'teonsana' and a.get('BASEFORM') in _IQ_MATRIX for a in c.an(i - 1)):
             c.add(c.words[i - 1].end, c.words[i].start, f'Epäsuora kysymyslause erotetaan päälauseesta pilkulla ("{c.words[i - 1].text}, {c.words[i].text}").', [', '], rule='PUNCT_COMMA_INDIRECT_QUESTION')
+
+
+def _r_etta_question(c):
+    for i in range(1, len(c.words) - 1):
+        if c.low[i] != 'että' or c.gaps[i - 1].strip() != ',' or not c.empty[i]:
+            continue
+        if (i + 2 < len(c.words) and c.low[i + 2] in _GEN_SKIP) or not _is_iq_word(c, i + 1):
+            continue
+        if any(a.get('CLASS') == 'teonsana' and a.get('BASEFORM') in _IQ_MATRIX for a in c.an(i - 1)):
+            c.add(c.words[i].start, c.words[i + 1].start,
+                  'Neutraalissa asiatyylissä epäsuoran kysymyslauseen edeltä jätetään "että" pois.',
+                  [''], rule='STYLE_ETTA_QUESTION', sev='style')
 
 
 def _r_comma_titles(c):
@@ -828,9 +856,9 @@ def _r_word_collocations(c):
         elif low == 'sitä' and nlow == 'mukaan' and i + 2 < n and c.empty[i + 1] and c.low[i + 2] in ('kuin', 'kun'):
             t = c.words[i + 1]
             c.add(t.start, t.end, 'Vakiintunut sanaliitto on "sitä mukaa", ei "sitä mukaan".', ['mukaa'], rule='WORD_SITA_MUKAA')
-        elif low == 'sitä' and nlow == 'huolimatta':
+        elif low == 'sitä' and nlow in ('huolimatta', 'riippumatta'):
             t = c.words[i]
-            c.add(t.start, t.end, 'Vakiintunut sanaliitto on "siitä huolimatta", ei "sitä huolimatta".', [_case_like(t.text, 'siitä')], rule='WORD_SITA_HUOLIMATTA')
+            c.add(t.start, t.end, f'Vakiintunut sanaliitto on "siitä {nlow}", ei "sitä {nlow}".', [_case_like(t.text, 'siitä')], rule='WORD_SITA_HUOLIMATTA')
         elif low == 'enemmän':
             an = c.an(i + 1)
             if an and all(a.get('CLASS') == 'laatusana' and a.get('COMPARISON') == 'comparative' and a.get('SIJAMUOTO') == 'nimento' and a.get('NUMBER') == 'singular' for a in an):
@@ -850,13 +878,15 @@ def _r_pleonasm(c):
 def _r_postp_pron(c):
     for i in range(len(c.words) - 1):
         if c.empty[i] and (fix := _POSTP_PRON.get((c.low[i], c.low[i + 1]))):
+            if c.low[i + 1] == 'mukaan' and i + 2 < len(c.words) and c.low[i + 2] in ('lukien', 'luettuna'):
+                continue
             a, b = c.words[i], c.words[i + 1]
             c.add(a.start, b.end, f'Postposition "{b.text}" kanssa pronomini on genetiivissä ja vaatii omistusliitteen: "{fix}".',
                   [_case_like(a.text, fix)], rule='POSTP_PRON_CASE', cat='grammar', sev='error')
 
 
 _PRON_KEYS, _PERF_KEYS = frozenset(_PRON_VERB_REQ), frozenset(_OLLA_NON3) | _fs('ole')
-_COLLOC_KEYS = _fs('kun kuin enemmän huolimatta')
+_COLLOC_KEYS = _fs('kun kuin enemmän huolimatta riippumatta')
 
 
 def run_rules(sent_text, offset, tokens, voikko, cache, before=''):
@@ -900,6 +930,8 @@ def run_rules(sent_text, offset, tokens, voikko, cache, before=''):
         _r_comma_johtolause(c)
     if n >= 3:
         _r_comma_indirect_q(c)
+        if 'että' in w and ',' in sent_text:
+            _r_etta_question(c)
         if w & _TITLES:
             _r_comma_titles(c)
     if 'kuten' in w:

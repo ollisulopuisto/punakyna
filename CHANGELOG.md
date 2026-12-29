@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Verified sources & expansions (61 rules total; 0 FP on 24-article fi.wikipedia sweep):**
+  - Promoted `POSTP_PRON_CASE` to `verified` (VISK §687, §691) and expanded it
+    from 2 to **13 genitive postpositions** (`kanssa`, `mielestä`, `luona`,
+    `luokse`, `puolella`, `puolesta`, `takia`, `vuoksi`, `jälkeen`, `edessä`,
+    `takana`, `mukaan`, `alla`; all 78 generated forms Voikko-verified; skips
+    `mukaan lukien/luettuna`).
+  - Promoted `WORD_SITA_HUOLIMATTA` to `verified` (VISK §696) and expanded it
+    to cover `riippumatta` alongside `huolimatta`.
+  - Added `STYLE_ETTA_QUESTION` (`"En tiedä, että tuleeko hän."` →
+    `"En tiedä, tuleeko hän."`, `style`; verified
+    `konjunktiot-ihmettelin-etta-selviaako-asia`).
+  - Expanded `TYPO_SPACE_BEFORE_PUNCT` to catch stray spaces before `.`
+    (skips `...` and `.env`-style names) and `TYPO_ABBR_DOT` to include `ks`.
+
 ## Unreleased (stacked on #72)
 
 - **New rules (60 total in registry; 0 FP on 24-article fi.wikipedia sweep):**

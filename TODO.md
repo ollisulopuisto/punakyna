@@ -1,5 +1,23 @@
 # TODO
 
+## 2026-12-29: VISK-lähteet vahvistettu + STYLE_ETTA_QUESTION (61 sääntöä)
+
+- Tehty (`feat/more-rules-and-visk-sources`, haarautettu `main` / `d577c9c`):
+  - `POSTP_PRON_CASE` vahvistettu (`VISK §687, §691`) ja laajennettu 13
+    genetiivipostpositioon (78 muotoa tarkistettu Voikolla; ohittaa
+    `mukaan lukien/luettuna`).
+  - `WORD_SITA_HUOLIMATTA` vahvistettu (`VISK §696`) ja laajennettu kattamaan
+    myös `riippumatta`.
+  - Uusi tyylisääntö `STYLE_ETTA_QUESTION` (`konjunktiot-ihmettelin-etta-selviaako-asia`,
+    verified): `"En tiedä, että tuleeko hän."` → `"En tiedä, tuleeko hän."`.
+  - `TYPO_SPACE_BEFORE_PUNCT` kattaa nyt myös pisteen edeltävän välin
+    (ohittaa `...` ja `.env`-nimet) ja `TYPO_ABBR_DOT` kattaa lyhenteen `ks`.
+  - 24 artikkelin fi.wikipedia-ajo (88 274 sanaa): **11/11 tosia osumia,
+    0 väärää hälytystä** (`Jalkapallo`: `24 joukkuetta  .` ja `MM-tasolta .`).
+  - 294 ei-verkkotestiä läpi, savutesti 0/41, ruff F puhdas, `rules.py` 951 riviä.
+- Seuraavaksi: tarkista `STYLE_PERSON`- ja `DOUBLE_WORD`-sääntöjen
+  `chapter`-lähteet tai jatka seuraavalla tarkasti rajatulla erällä.
+
 ## 2026-12-29: lisää sääntöjä (stacked on #72)
 
 - Tehty (`feat/more-rules-and-verified-sources`, haarautettu #72:n päältä):
