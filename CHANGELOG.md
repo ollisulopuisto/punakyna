@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `NEG_NUMBER` finds a wrong negation after `minä`, `sinä` and `hän` too
+  (`"Minä ei tule"` → `en`), and corrects `"He ei"` to `eivät`; it suggested
+  `eivat`. It no longer flags a contrast after a comma (`"Se olin minä, ei hän"`)
+  or a coordinated subject (`"Sinä ja minä emme"`).
+
 - **Verified sources & expansions (61 rules total; 0 FP on 24-article fi.wikipedia sweep):**
   - Promoted `POSTP_PRON_CASE` to `verified` (VISK §687, §691) and expanded it
     from 2 to **13 genitive postpositions** (`kanssa`, `mielestä`, `luona`,

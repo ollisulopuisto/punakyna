@@ -1,5 +1,13 @@
 # TODO
 
+## 2026-12-29: NEG_NUMBER ja ääkköset
+
+- Tehty (`claude/negation-pronouns-with-dots`, haarautettu `main` / `d3efee9`):
+  pronominitaulukossa on nyt oikeat kirjaimet (`minä`, `eivät`). Pilkun jälkeinen
+  vastakohta ja rinnasteinen subjekti ohitetaan. Testit: `tests/test_rules.py`.
+- Seuraavaksi: Tekstityksen mukana olevassa kopiossa on vielä oma paikallinen
+  korjaus. Sen voi poistaa, kun kopio päivitetään tästä repositoriosta.
+
 ## 2026-12-29: VISK-lähteet vahvistettu + STYLE_ETTA_QUESTION (61 sääntöä)
 
 - Tehty (`feat/more-rules-and-visk-sources`, haarautettu `main` / `d577c9c`):
