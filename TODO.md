@@ -1,5 +1,22 @@
 # TODO
 
+## 2026-12-29: lisää sääntöjä (stacked on #72)
+
+- Tehty (`feat/more-rules-and-verified-sources`, haarautettu #72:n päältä):
+  - Uudet säännöt (`tests/test_new_rules.py`, 60 sääntöä rekisterissä):
+    `TYPO_NUM_HYPHEN` (verified `yhdysmerkki-eli-yhdysviiva`),
+    `TYPO_PAREN_SPACE` (verified `kaarisulkeet`), `POSTP_PRON_CASE`
+    (`chapter` VISK).
+  - Laajennettu `PERFECT_PASSIVE_PARTICIPLE` (`päästä`, `pysyä`, `kadota`,
+    `eksyä`, `nukahtaa`) ja `TYPO_SANAPARI` (+13 muotoa, mm. `ensiviikolla`,
+    `viimeviikolla`, `tällähetkellä`, `tänäpäivänä`, `sitävastoin`,
+    `näinollen`, `kertakaikkiaan`).
+  - 24 artikkelin fi.wikipedia-ajo (88 274 sanaa): **0 väärää hälytystä**
+    (1 tosi `TYPO_PAREN_SPACE`: `DOP )`).
+  - 293 ei-verkkotestiä läpi, savutesti 0/41, ruff F puhdas.
+- Seuraavaksi: tarkista `POSTP_PRON_CASE`- ja `WORD_SITA_HUOLIMATTA`-sääntöjen
+  tarkat VISK-pykälät; ihminen yhdistää ensin #72:n ja sen jälkeen tämän PR:n.
+
 ## 2026-12-28: rules.py refactor + speedup + 10 new rules
 
 - Tehty (`refactor/rules-speed-and-more-rules`, rebasoitu `origin/main` / `cfdbbc4`):

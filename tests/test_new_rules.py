@@ -215,3 +215,73 @@ def test_pleonasm():
         'Lähdimme, vaikka satoi.',
     ):
         assert not hits(clean, 'STYLE_PLEONASM'), clean
+
+
+def test_num_hyphen():
+    for text, fix in (
+        ('Hän eli 1990 luvulla Helsingissä.', '1990-luvulla'),
+        ('Hän on 20 vuotias opiskelija.', '20-vuotias'),
+        ('Kyse on 5 vuotiaan lapsen asiasta.', '5-vuotiaan'),
+        ('Se tapahtui 80 luvun alussa.', '80-luvun'),
+        ('Olen asunut täällä 2000 luvulla.', '2000-luvulla'),
+        ('Yhtiö viettää 50 vuotisjuhlia.', '50-vuotisjuhlia'),
+    ):
+        res = hits(text, 'TYPO_NUM_HYPHEN')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Hän eli 1990-luvulla Helsingissä.',
+        'Hän on 20-vuotias opiskelija.',
+        'Lapsi on 10 vuotta vanha.',
+        'Kirjassa on 10 lukua.',
+        'Katso 5 luvun ohje.',
+    ):
+        assert not hits(clean, 'TYPO_NUM_HYPHEN'), clean
+
+
+def test_paren_space():
+    assert len(hits('Sano ( esimerkki ) näin.', 'TYPO_PAREN_SPACE')) == 2
+    assert hits('Sano (esimerkki ) näin.', 'TYPO_PAREN_SPACE')[0].replacements == [')']
+    assert hits('Sano ( esimerkki) näin.', 'TYPO_PAREN_SPACE')[0].replacements == ['(']
+    for clean in ('Sano (esimerkki) näin.', 'Tyhjä () pari.', 'Luku (1+2) on kolme.'):
+        assert not hits(clean, 'TYPO_PAREN_SPACE'), clean
+
+
+def test_postp_pron_case():
+    for text, fix in (
+        ('Hän tuli minä kanssa.', 'minun kanssani'),
+        ('Lähdemme sinä kanssa.', 'sinun kanssasi'),
+        ('Puhuin hän kanssa.', 'hänen kanssaan'),
+        ('Me kanssa menimme.', 'Meidän kanssamme'),
+        ('Hän oli minä mielestä oikeassa.', 'minun mielestäni'),
+        ('He mielestä asia on selvä.', 'Heidän mielestään'),
+    ):
+        res = hits(text, 'POSTP_PRON_CASE')
+        assert len(res) == 1 and res[0].severity == 'error' and res[0].replacements == [fix], text
+    for clean in (
+        'Hän tuli minun kanssani.',
+        'Hän oli minun mielestäni oikeassa.',
+        'Heidän mielestään asia on selvä.',
+        'Minä tulin mukaan.',
+    ):
+        assert not hits(clean, 'POSTP_PRON_CASE'), clean
+
+
+def test_more_intransitive_perfect_and_sanapari():
+    for text, fix in (
+        ('Olen päästy kotiin.', 'päässyt'),
+        ('Olen pysytty kotona.', 'pysynyt'),
+        ('Olen kadottu metsään.', 'kadonnut'),
+        ('Olen eksytty kaupungissa.', 'eksynyt'),
+        ('Olen nukahdettu sohvalle.', 'nukahtanut'),
+    ):
+        res = hits(text, 'PERFECT_PASSIVE_PARTICIPLE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for text, fix in (
+        ('Voin tulla ensiviikolla.', 'ensi viikolla'),
+        ('Tapaamme viimeviikolla.', 'viime viikolla'),
+        ('Sitävastoin hän jäi kotiin.', 'Sitä vastoin'),
+        ('Se on näinollen selvä.', 'näin ollen'),
+        ('Hän on kertakaikkiaan upea.', 'kerta kaikkiaan'),
+    ):
+        res = hits(text, 'TYPO_SANAPARI')
+        assert len(res) == 1 and res[0].replacements == [fix], text

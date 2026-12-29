@@ -108,7 +108,8 @@ _INTRANSITIVE_NUT = {
     'pysähtyä': ('pysähtynyt', 'pysähtyneet'), 'ratsastaa': ('ratsastanut', 'ratsastaneet'), 'hypätä': ('hypännyt', 'hypänneet'), 'kiivetä': ('kiivennyt', 'kiivenneet'),
     'pudota': ('pudonnut', 'pudonneet'), 'kaatua': ('kaatunut', 'kaatuneet'), 'syntyä': ('syntynyt', 'syntyneet'), 'kuolla': ('kuollut', 'kuolleet'),
     'herätä': ('herännyt', 'heränneet'), 'väsyä': ('väsynyt', 'väsyneet'), 'sairastua': ('sairastunut', 'sairastuneet'), 'ehtiä': ('ehtinyt', 'ehtineet'),
-    'viipyä': ('viipynyt', 'viipyneet'),
+    'viipyä': ('viipynyt', 'viipyneet'), 'päästä': ('päässyt', 'päässeet'), 'pysyä': ('pysynyt', 'pysyneet'),
+    'kadota': ('kadonnut', 'kadonneet'), 'eksyä': ('eksynyt', 'eksyneet'), 'nukahtaa': ('nukahtanut', 'nukahtaneet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
@@ -143,6 +144,10 @@ _SANAPARI_APART = {
     'viimekädessä': 'viime kädessä', 'niinsanottu': 'niin sanottu', 'viimeaikoina': 'viime aikoina', 'samaanaikaan': 'samaan aikaan',
     'siitähuolimatta': 'siitä huolimatta', 'sentakia': 'sen takia', 'sitäpaitsi': 'sitä paitsi', 'kaikenkaikkiaan': 'kaiken kaikkiaan',
     'ennenkaikkea': 'ennen kaikkea', 'niinikään': 'niin ikään', 'loppujenlopuksi': 'loppujen lopuksi', 'kaikenlisäksi': 'kaiken lisäksi',
+    'ensiviikolla': 'ensi viikolla', 'ensiviikon': 'ensi viikon', 'ensivuonna': 'ensi vuonna', 'viimeviikolla': 'viime viikolla',
+    'tänäpäivänä': 'tänä päivänä', 'tällähetkellä': 'tällä hetkellä', 'sitävastoin': 'sitä vastoin', 'yhtälailla': 'yhtä lailla',
+    'ennenpitkää': 'ennen pitkää', 'näinollen': 'näin ollen', 'senverran': 'sen verran', 'kertakaikkiaan': 'kerta kaikkiaan',
+    'tarkalleenottaen': 'tarkalleen ottaen',
 }
 _SANAPARI_JOIN = {('jälki', 'käteen'): 'jälkikäteen', ('poikki', 'päin'): 'poikkipäin', ('poikki', 'puolin'): 'poikkipuolin', ('poikki', 'teloin'): 'poikkiteloin', ('yli', 'päänsä'): 'ylipäänsä'}
 _SANAPARI_TRIG = frozenset(_SANAPARI_APART) | frozenset(k[0] for k in _SANAPARI_JOIN)
@@ -187,6 +192,16 @@ _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
 _RE_COMMA_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö])(,)(?=[A-Za-zÅÄÖåäö])')
 _RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])')
 _RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!])(?=[A-Za-zÅÄÖåäö])')
+_POSTP_PRON = {
+    ('minä', 'kanssa'): 'minun kanssani', ('sinä', 'kanssa'): 'sinun kanssasi', ('hän', 'kanssa'): 'hänen kanssaan',
+    ('me', 'kanssa'): 'meidän kanssamme', ('te', 'kanssa'): 'teidän kanssanne', ('he', 'kanssa'): 'heidän kanssaan',
+    ('minä', 'mielestä'): 'minun mielestäni', ('sinä', 'mielestä'): 'sinun mielestäsi', ('hän', 'mielestä'): 'hänen mielestään',
+    ('me', 'mielestä'): 'meidän mielestämme', ('te', 'mielestä'): 'teidän mielestänne', ('he', 'mielestä'): 'heidän mielestään',
+}
+_POSTP_KEYS = _fs('kanssa mielestä')
+_RE_NUM_HY = re.compile(r'(?<!\w)(\d*0)[ \t]+(luvu(?:lla|lle|lta|ssa|sta|n|t|ja|ina|issa|ista|ihin|illa|ille|ilta)|luku)(?![\w])|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)')
+_RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
+_RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
 _RE_DASH_HY = re.compile(r'(?<=[^\s+\-*/=(])( - )(?=[^\s+\-*/=0-9])')
 
 
@@ -511,6 +526,12 @@ def _check_fulltext_typo(text, offset, has_digit):
         out += [Suggestion('TYPO_DASH_HYPHEN', 'style', 'style', offset + m.start(1), offset + m.end(1),
                            'Ajatusviivana käytetään pidempää viivaa (" – "), ei yhdysmerkkiä (" - ").', [' \u2013 '])
                 for m in _RE_DASH_HY.finditer(text) if not _url_or_email(text, m.start(), m.end())]
+    if '(' in text:
+        out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
+                           'Sulkeen sisäpuolelle ei tule välilyöntiä.', ['(']) for m in _RE_PAREN_L.finditer(text)]
+    if ')' in text:
+        out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
+                           'Sulkeen sisäpuolelle ei tule välilyöntiä.', [')']) for m in _RE_PAREN_R.finditer(text)]
     if not has_digit:
         return out
     if 'klo' in low or 'kello' in low:
@@ -546,7 +567,7 @@ def _check_fulltext_typo(text, offset, has_digit):
 def check_typography(sent_text, offset, clock=False):
     has_digit = not _DIGITS.isdisjoint(sent_text)
     if clock:
-        return _check_fulltext_typo(sent_text, offset, has_digit) if (has_digit or any(ch in sent_text for ch in '.?!;:-')) else []
+        return _check_fulltext_typo(sent_text, offset, has_digit) if (has_digit or any(ch in sent_text for ch in '.?!;:-()')) else []
     out, low = [], sent_text.lower()
     if has_digit:
         if '%' in sent_text:
@@ -554,6 +575,12 @@ def check_typography(sent_text, offset, clock=False):
         if '€' in sent_text or '$' in sent_text or '£' in sent_text:
             out += [Suggestion('TYPO_CURRENCY_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), 'Numeron ja rahayksikön tunnuksen väliin tulee välilyönti ("29,90 €").', [m.group(1) + '\u00a0' + m.group(2)]) for m in _RE_CURRENCY.finditer(sent_text)]
         out += [Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), f'Numeron ja mittayksikön väliin tulee välilyönti ("{m.group(1)} {m.group(2)}").', [f'{m.group(1)}\u00a0{m.group(2)}']) for m in _RE_UNIT_SP.finditer(sent_text)]
+        if 'luv' in low or 'vuot' in low or 'luku' in low:
+            for m in _RE_NUM_HY.finditer(sent_text):
+                num, tail = (m.group(1), m.group(2)) if m.group(1) is not None else (m.group(3), m.group(4))
+                fix = f'{num}-{tail}'
+                out.append(Suggestion('TYPO_NUM_HYPHEN', 'style', 'warning', offset + m.start(), offset + m.end(),
+                                      f'Numeron ja yhdyssanan loppuosan väliin tulee yhdysmerkki ("{fix}").', [fix]))
         if '.' in sent_text:
             out += [Suggestion('TYPO_DECIMAL_POINT', 'style', 'warning', offset + m.start(), offset + m.end(), f'Suomenkielisessä tekstissä desimaaliluvun erottimena on pilkku ("{m.group(1)},{m.group(2)}"), ei piste.', [f'{m.group(1)},{m.group(2)}']) for m in _RE_DEC_PT.finditer(sent_text)]
         if '-' in sent_text:
@@ -820,6 +847,14 @@ def _r_pleonasm(c):
                 c.add(c.words[i].start, c.words[i + k - 1].end, msg, rule='STYLE_PLEONASM', sev='style')
 
 
+def _r_postp_pron(c):
+    for i in range(len(c.words) - 1):
+        if c.empty[i] and (fix := _POSTP_PRON.get((c.low[i], c.low[i + 1]))):
+            a, b = c.words[i], c.words[i + 1]
+            c.add(a.start, b.end, f'Postposition "{b.text}" kanssa pronomini on genetiivissä ja vaatii omistusliitteen: "{fix}".',
+                  [_case_like(a.text, fix)], rule='POSTP_PRON_CASE', cat='grammar', sev='error')
+
+
 _PRON_KEYS, _PERF_KEYS = frozenset(_PRON_VERB_REQ), frozenset(_OLLA_NON3) | _fs('ole')
 _COLLOC_KEYS = _fs('kun kuin enemmän huolimatta')
 
@@ -875,6 +910,8 @@ def run_rules(sent_text, offset, tokens, voikko, cache, before=''):
         _r_word_collocations(c)
     if w & _PLEONASM_TRIG:
         _r_pleonasm(c)
+    if w & _POSTP_KEYS:
+        _r_postp_pron(c)
     _r_lowercase_names(c)
     out += c.out
     if w & _PERF_KEYS:
