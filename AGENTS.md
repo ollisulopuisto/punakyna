@@ -1,5 +1,9 @@
 # Agent instructions
 
+- 2026-12-29 (`claude/negation-pronouns-with-dots`, off `main` `d3efee9`):
+  `NEG_NUMBER` now matches `minä`/`sinä`/`hän` and suggests `eivät`, not `eivat`;
+  it skips a contrast after a comma and a coordinated subject. See TODO.md.
+
 - 2026-12-29 (`feat/more-rules-and-visk-sources`, off `main` `d577c9c`):
   Promoted last 2 `chapter`-status new rules to HTTP-200 `verified`:
   `POSTP_PRON_CASE` (VISK §687, §691; expanded to 13 genitive postpositions,
