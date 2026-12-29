@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (stacked on #72)
+
+- **New rules (60 total in registry; 0 FP on 24-article fi.wikipedia sweep):**
+  - `TYPO_NUM_HYPHEN` (`1990 luvulla` → `1990-luvulla`, `20 vuotias` →
+    `20-vuotias`; skips `"10 lukua"` / `"5 luvun"` and `"10 vuotta vanha"`;
+    verified against `yhdysmerkki-eli-yhdysviiva`).
+  - `TYPO_PAREN_SPACE` (`( esimerkki )` → `(esimerkki)`; verified against
+    `kaarisulkeet`).
+  - `POSTP_PRON_CASE` (`minä kanssa` → `minun kanssani`, `hän mielestä` →
+    `hänen mielestään`; `chapter` pending exact VISK section).
+  - Expanded `PERFECT_PASSIVE_PARTICIPLE` (`päästä`, `pysyä`, `kadota`,
+    `eksyä`, `nukahtaa`).
+  - Expanded `TYPO_SANAPARI` (+13 entries: `ensiviikolla`, `ensiviikon`,
+    `ensivuonna`, `viimeviikolla`, `tänäpäivänä`, `tällähetkellä`,
+    `sitävastoin`, `yhtälailla`, `ennenpitkää`, `näinollen`, `senverran`,
+    `kertakaikkiaan`, `tarkalleenottaen`).
+
 ## 0.1.32 (2026-12-29)
 
 - **Refactor (`punakyna/rules.py`):** Cut `rules.py` from 2,000 to **865 lines**

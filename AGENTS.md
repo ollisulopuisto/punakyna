@@ -1,5 +1,18 @@
 # Agent instructions
 
+- 2026-12-29 (`feat/more-rules-and-verified-sources`, stacked on #72):
+  Added `TYPO_NUM_HYPHEN` (`1990 luvulla` → `1990-luvulla`, `20 vuotias` →
+  `20-vuotias`, verified), `TYPO_PAREN_SPACE` (`( esimerkki )` →
+  `(esimerkki)`, verified), and `POSTP_PRON_CASE` (`minä kanssa` →
+  `minun kanssani`, `hän mielestä` → `hänen mielestään`, `chapter` VISK).
+  Expanded `PERFECT_PASSIVE_PARTICIPLE` (+5 intransitive verbs: `päästä`,
+  `pysyä`, `kadota`, `eksyä`, `nukahtaa`) and `TYPO_SANAPARI` (+13 entries).
+  Registry & coverage map updated (60 rules). 24-article fi.wikipedia sweep
+  (88,274 words): 0 FP (1 true `TYPO_PAREN_SPACE`). 293 non-socket tests pass,
+  smoke eval 0/41 false alarms, ruff F clean.
+  Next: verify exact VISK sections for `POSTP_PRON_CASE` and
+  `WORD_SITA_HUOLIMATTA`; human merges #72 then this stacked PR.
+
 - 2026-12-29 (`refactor/rules-speed-and-more-rules`, rebased on `origin/main`):
   Refactored `punakyna/rules.py` 2,000 → **882 lines** (748 non-blank, **−56%**)
   with `_Ctx`, compact tables, and unified morphology helpers. Bounded singleton
