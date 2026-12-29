@@ -1,0 +1,217 @@
+"""Uudet säännöt: TYPO_UNIT_SPACE, TYPO_ABBR_NO_DOT, PUNCT_COMMA_SPACE,
+WORD_SITA_MUKAA, WORD_DOUBLE_COMP sekä laajennettu TYPO_SANAPARI.
+"""
+from punakyna.pipeline import check_text
+
+
+def hits(text, rule):
+    return [s for s in check_text(text, use_spelling=False, use_gc=False)
+            if s.rule == rule]
+
+
+def test_unit_space():
+    for text, fix in (
+        ('Ostan 10kg perunoita.', '10\xa0kg'),
+        ('Matka on 5km pitkä.', '5\xa0km'),
+        ('Paketti painaa 2,5kg.', '2,5\xa0kg'),
+        ('Pituus on 180cm.', '180\xa0cm'),
+        ('Määrä on 2dl maitoa.', '2\xa0dl'),
+        ('Huone on 20m2.', '20\xa0m2'),
+        ('Lämpötila on 21°C.', '21\xa0°C'),
+        ('Taajuus on 50Hz.', '50\xa0Hz'),
+        ('Teho on 10kW.', '10\xa0kW'),
+        ('Jännite on 230V.', '230\xa0V'),
+        ('Korkeus on 100m.', '100\xa0m'),
+    ):
+        res = hits(text, 'TYPO_UNIT_SPACE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Ostan 10 kg perunoita.',
+        'Matka on 5 km pitkä.',
+        'Koodi on A10m.',
+        'Kone on v2l.',
+        'Laitteen malli on 100m2x.',
+        'Määrä on 50gilla.',
+        'Päiväys on 2020-luku.',
+        'Hinta on 10 euroa.',
+    ):
+        assert not hits(clean, 'TYPO_UNIT_SPACE'), clean
+
+
+def test_abbr_no_dot():
+    for text, fix in (
+        ('Tulen klo. 12.', 'klo'),
+        ('Klo. 9 alkaa kokous.', 'Klo'),
+        ('Katso nro. 5 listasta.', 'nro'),
+        ('Mukana 3 hlö. yhteensä.', 'hlö'),
+    ):
+        res = hits(text, 'TYPO_ABBR_NO_DOT')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Tulen klo 12.',
+        'Katso nro 5 listasta.',
+        'Mukana on 3 hlö.',
+        'Osoite on esim. Katu 1.',
+    ):
+        assert not hits(clean, 'TYPO_ABBR_NO_DOT'), clean
+
+
+def test_comma_space():
+    for text in (
+        'Hän tuli,ja lähti.',
+        'Hei,mitä kuuluu?',
+        'Omenat,päärynät ja luumut.',
+    ):
+        res = hits(text, 'PUNCT_COMMA_SPACE')
+        assert len(res) == 1 and res[0].replacements == [', '], text
+    for clean in (
+        'Hän tuli, ja lähti.',
+        'Hinta on 1,5 euroa.',
+        'Osoite https://example.com/a,b toimii.',
+        'Lähetä foo@bar,baz osoitteeseen.',
+        'Hän sanoi "hei, maailma".',
+    ):
+        assert not hits(clean, 'PUNCT_COMMA_SPACE'), clean
+
+
+def test_sita_mukaa():
+    for text in (
+        'Ostan sitä mukaan kuin ehdin.',
+        'Lista täydentyy sitä mukaan kun paikkoja avautuu.',
+    ):
+        res = hits(text, 'WORD_SITA_MUKAA')
+        assert len(res) == 1 and res[0].replacements == ['mukaa'], text
+    for clean in (
+        'Ostan sitä mukaa kuin ehdin.',
+        'Lista täydentyy sitä mukaa kun paikkoja avautuu.',
+        'Ota sitä mukaan matkalle.',
+        'Hän tuli mukaan.',
+    ):
+        assert not hits(clean, 'WORD_SITA_MUKAA'), clean
+
+
+def test_double_comp():
+    for text, fix in (
+        ('Hän on enemmän parempi kuin minä.', 'parempi'),
+        ('Uusi malli on enemmän isompi.', 'isompi'),
+        ('Tulos oli enemmän suurempi.', 'suurempi'),
+    ):
+        res = hits(text, 'WORD_DOUBLE_COMP')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Hän on parempi kuin minä.',
+        'Tarvitsen enemmän parempia ideoita.',
+        'Se on enemmän tai vähemmän valmis.',
+        'Hän on enemmän huolissaan kuin eilen.',
+        'Kirja on kaikkein paras.',
+    ):
+        assert not hits(clean, 'WORD_DOUBLE_COMP'), clean
+
+
+def test_expanded_sanapari():
+    for text, fix in (
+        ('Yli päänsä asia on selvä.', 'Ylipäänsä'),
+        ('Tottakai tulen.', 'Totta kai'),
+        ('Alunperin hän asui Turussa.', 'Alun perin'),
+        ('Suurinpiirtein kymmenen ihmistä.', 'Suurin piirtein'),
+        ('Muunmuassa tämä on tärkeää.', 'Muun muassa'),
+        ('Sensijaan menimme kotiin.', 'Sen sijaan'),
+        ('Jokatapauksessa nähdään.', 'Joka tapauksessa'),
+        ('Sitäpaitsi hän oli myöhässä.', 'Sitä paitsi'),
+        ('Kaikenkaikkiaan hyvä päivä.', 'Kaiken kaikkiaan'),
+        ('Loppujenlopuksi tämä toimii.', 'Loppujen lopuksi'),
+        ('Itseasiassa.', 'Itse asiassa'),
+    ):
+        res = hits(text, 'TYPO_SANAPARI')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Ylipäänsä asia on selvä.',
+        'Totta kai tulen.',
+        'Alun perin hän asui Turussa.',
+        'Sen sijaan menimme kotiin.',
+    ):
+        assert not hits(clean, 'TYPO_SANAPARI'), clean
+    assert hits('Hän on kaikenlisäksi myöhässä.', 'TYPO_SANAPARI')[0].replacements == ['kaiken lisäksi']
+
+
+def test_unit_space_time():
+    assert hits('Kesto on 500ms.', 'TYPO_UNIT_SPACE')[0].replacements == ['500\xa0ms']
+    assert hits('Aikaa on 15min.', 'TYPO_UNIT_SPACE')[0].replacements == ['15\xa0min']
+
+
+def test_space_before_punct():
+    for text, fix in (
+        ('Mitä sinulle kuuluu ?', '?'),
+        ('Olen iloinen !', '!'),
+        ('Hän sanoi : tervetuloa.', ':'),
+        ('Ensimmäinen osa ; toinen osa.', ';'),
+    ):
+        res = hits(text, 'TYPO_SPACE_BEFORE_PUNCT')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Mitä sinulle kuuluu?',
+        'Olen iloinen!',
+        'Hän sanoi: tervetuloa.',
+        'Hei :)',
+        'Moi :-)',
+        'Suhde on 5 : 3.',
+        'palkka := palkka-vero;',
+    ):
+        assert not hits(clean, 'TYPO_SPACE_BEFORE_PUNCT'), clean
+
+
+def test_punct_space():
+    for text, fix in (
+        ('Mitä kuuluu?Hyvää kiitos.', '? '),
+        ('Hieno homma!Lähdetään.', '! '),
+    ):
+        res = hits(text, 'TYPO_PUNCT_SPACE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Mitä kuuluu? Hyvää kiitos.',
+        'Hieno homma! Lähdetään.',
+        'Osoite https://example.com?a=1 toimii.',
+        'Mitä?!',
+    ):
+        assert not hits(clean, 'TYPO_PUNCT_SPACE'), clean
+
+
+def test_dash_hyphen():
+    for text in (
+        'Tämä - kuten monet muutkin - on tärkeää.',
+        'Hän tuli eilen - ja lähti heti.',
+    ):
+        res = hits(text, 'TYPO_DASH_HYPHEN')
+        assert res and all(r.severity == 'style' and r.replacements == [' \u2013 '] for r in res), text
+    for clean in (
+        'Tämä – kuten monet muutkin – on tärkeää.',
+        '- Ensimmäinen kohta',
+        'Lasku 5 - 3 = 2.',
+        'Malli Boeing 737-800.',
+    ):
+        assert not hits(clean, 'TYPO_DASH_HYPHEN'), clean
+
+
+def test_sita_huolimatta():
+    res = hits('Hän teki sen sitä huolimatta.', 'WORD_SITA_HUOLIMATTA')
+    assert len(res) == 1 and res[0].replacements == ['siitä']
+    assert not hits('Hän teki sen siitä huolimatta.', 'WORD_SITA_HUOLIMATTA')
+    assert not hits('Huolimatta sateesta lähdimme.', 'WORD_SITA_HUOLIMATTA')
+
+
+def test_pleonasm():
+    for text in (
+        'Monet eläimet, kuten esimerkiksi kissa, nukkuvat paljon.',
+        'Hän myöhästyi siksi koska bussi jäi välistä.',
+        'Teen sen siinä tapauksessa jos ehdin.',
+        'Lähdimme siitä huolimatta vaikka satoi.',
+    ):
+        res = hits(text, 'STYLE_PLEONASM')
+        assert len(res) == 1 and res[0].severity == 'style', text
+    for clean in (
+        'Monet eläimet, kuten kissa, nukkuvat paljon.',
+        'Hän myöhästyi, koska bussi jäi välistä.',
+        'Teen sen, jos ehdin.',
+        'Lähdimme, vaikka satoi.',
+    ):
+        assert not hits(clean, 'STYLE_PLEONASM'), clean

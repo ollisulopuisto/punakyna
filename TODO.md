@@ -1,5 +1,46 @@
 # TODO
 
+## 2026-12-28: rules.py refactor + speedup + 10 new rules
+
+- Tehty (`refactor/rules-speed-and-more-rules`, rebasoitu `origin/main` / `cfdbbc4`):
+  - `punakyna/rules.py` tiivistetty 2 000 rivistä **882 riviin** (748 ei-tyhjää koodiriviä,
+    **−56 %**) käyttäen esilaskettua `_Ctx`-lausekontekstia, kompakteja
+    sanastotauluja ja yhteisiä morfologia-apufunktioita; kaikki FP-suojat ja
+    ulkoiset rajapinnat säilytetty.
+  - Suorituskyky (`pipeline.py` + `rules.py`): rajatut ajonaikaiset välimuistit
+    oletus-Voikolle (`_ANALYZE_CACHE`, `_SPELL_CACHE`, `_SUGGEST_CACHE`,
+    lukon `_ENGINE_LOCK` suojassa; #70:n `suggestion_cache`-parametri säilytetty
+    ja mukautetuille moottoreille luodaan eristetty dokumenttikohtainen välimuisti),
+    O(1)-avainsanaportit joka säännölle, suljetun luokan ohitus
+    `ATTR_AGREEMENT`-säännössä, ylätason importit. 72 rivin dokumentti:
+    24,70 ms → **10,79 ms kylmänä (2,3×)** ja **3,43 ms lämpimänä (7,2×)**;
+    yksittäinen virke lämpimänä 0,490 ms → **0,096 ms (5,1×)**.
+  - Muisti (`rules.py`, `pipeline.py`, `style.py`, `voikko_gc.py`,
+    `backend_voikko.py`, `voikko_native.py`): käyttämättömien
+    Voikko-analyysiavainten karsinta (`_slim_analyses`), avainten/arvojen
+    internoiminen, `slots=True` (`Suggestion`, `_Tok`, `GcError`),
+    pienemmät välimuistirajat `(4096, 8192, 1024)`, vain top-3-ehdotusten
+    välimuistitus, virkkeiden suoratoisto ilman `spans`-listaa, suora
+    sanakirjakomprehensio `asdict()`:n sijaan ja jaettu `NativeVoikko`-kahva
+    `VoikkoGC`:lle nimetyn `get_native_handle()`-rajapinnan kautta.
+    Analyysivälimuisti 142 sanaa: `211,6 KB` → **`82,5 KB`** (−61 %),
+    44 KB dokumentin huippu `1 274,7 KB` → **`863,1 KB`** (−32 %), ja jaettu
+    GC-kahva lisää `+1,08 MB` RSS `+4,30 MB`:n sijaan.
+  - Uudet säännöt (`tests/test_new_rules.py`, 0 väärää hälytystä savutestissä):
+    `TYPO_UNIT_SPACE` (ml. `ms`, `min`), `TYPO_ABBR_NO_DOT` (koko tekstille,
+    lähde `lyhenteet-pisteettomat` verified), `TYPO_SPACE_BEFORE_PUNCT`
+    (ml. `:=`-suoja), `TYPO_PUNCT_SPACE`, `TYPO_DASH_HYPHEN` (`style`, lähde
+    `ajatusviiva` verified), `PUNCT_COMMA_SPACE`, `WORD_SITA_MUKAA` (verified),
+    `WORD_SITA_HUOLIMATTA`, `WORD_DOUBLE_COMP` (VISK §633–634 verified),
+    `STYLE_PLEONASM` (`style`, verified) sekä laajennettu `TYPO_SANAPARI`
+    (ml. `kaiken lisäksi` ja yksisanaiset virkkeet kuten `"Itseasiassa."`).
+  - `punakyna/registry.py` + `docs/coverage-map.md` päivitetty (57 sääntöä;
+    9/10 uudesta säännöstä HTTP-200-vahvistettu, `WORD_SITA_HUOLIMATTA`
+    rehellisesti `chapter`). 24 artikkelin fi.wikipedia-ajo (88 274 sanaa):
+    0 väärää hälytystä `:=`-suojan jälkeen. Versio nostettu `0.1.32`.
+- Seuraavaksi: tarkista `WORD_SITA_HUOLIMATTA`-säännön tarkka lähdesivu;
+  ihminen vahvistaa `0.1.32`-version ja yhdistää PR:n.
+
 - Done (2026-12-18): #67:n pilkkukorjausten merkkialue testattu neljällä säännöllä, neljällä välilyöntimuodolla ja UTF-16:ssa kahden koodiyksikön emojin sisältävällä etuliitteellä.
 - Done (2026-12-17): Voikko-korjausehdotukset lasketaan samalle sanamuodolle kerran dokumentissa. Keinotekoinen 100 toiston näyte: 94,77 ms → 8,74 ms; verrokissa ei eroa. Ehdotukset ja merkkisijainnit säilyvät.
 - Done (2026-12-05, #66): Punakynä.app + DMG for macOS (packaging/macos/)

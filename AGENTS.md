@@ -1,5 +1,22 @@
 # Agent instructions
 
+- 2026-12-29 (`refactor/rules-speed-and-more-rules`, rebased on `origin/main`):
+  Refactored `punakyna/rules.py` 2,000 → **882 lines** (748 non-blank, **−56%**)
+  with `_Ctx`, compact tables, and unified morphology helpers. Bounded singleton
+  caches (`_ANALYZE_CACHE`, `_SPELL_CACHE`, `_SUGGEST_CACHE`, caps `(4096, 8192, 1024)`)
+  in `pipeline.py` (keeping `#70`'s `suggestion_cache` param and per-call
+  isolation for caller-supplied engines; doc: `24.70 ms` → **10.79 ms cold /
+  3.43 ms warm**, sent: `0.490` → **0.096 ms warm**). Memory: `_slim_analyses()`
+  + interned tags (`211.6 KB` → `82.5 KB` / 142 words), top-3 tuple suggest
+  cache, `slots=True` on `Suggestion`/`_Tok`/`GcError`, streaming `sentences()`,
+  direct dict serialization, and shared `NativeVoikko` handle in `VoikkoGC` via
+  named `backend_voikko.get_native_handle()` (`44 KB` peak `1,274.7 KB` →
+  `863.1 KB`, −32%). Added 10 rules + expanded `TYPO_SANAPARI` (57 rules;
+  9/10 HTTP-200 verified, `WORD_SITA_HUOLIMATTA` `chapter`; 24-article
+  fi.wikipedia sweep 88,274 words: 0 FP after `:=` guard). Version `0.1.32`.
+  Next: verify source URL for `WORD_SITA_HUOLIMATTA`; human confirms `0.1.32`
+  and merges PR #72.
+
 - Bolt (2026-12-18): `tests/test_comma_replacement_spans.py` verifies the exact comma quick-fix span for #67 across all four affected rules.
 - Read README.md, ROADMAP.md and TODO.md before starting work.
 - All changes as PRs. Never push to main directly. Never merge; the human merges.
