@@ -1,5 +1,21 @@
 # TODO
 
+## 2026-12-29: kaikki lähteet vahvistettu (57/57) + README-synkronointi
+
+- Tehty (`feat/verify-all-sources-and-more-rules`, haarautettu `main` / `d3efee9`):
+  - Viimeiset 2 `chapter`-sääntöä nostettu HTTP-200 `verified`-tasolle:
+    `STYLE_PERSON` (`teitittely-oletteko-kokeillut-tata/`) ja `DOUBLE_WORD`
+    (`VISK §1736`). Rekisteri nyt: **61 sääntöä (57 verified, 0 chapter, 4 engine)**.
+  - Laajennettu `TYPO_PUNCT_SPACE` (`;`, ohittaa URL:t ja `&nbsp;`-entiteetit),
+    `TYPO_DASH_HYPHEN` (` -- ` → ` – `) ja `TYPO_SANAPARI` (liitepartikkelit,
+    esim. `"Kokoajanhan"` → `"Koko ajanhan"`).
+  - `README.md` päivitetty (poistettu vanhentunut "13 kpl"-maininta, linkki
+    `docs/coverage-map.md`:hen).
+  - 24 artikkelin fi.wikipedia-ajo (88 274 sanaa): **6/6 totta, 0 väärää hälytystä**.
+  - 294 ei-verkkotestiä läpi, savutesti 0/41, ruff F puhdas.
+- Seuraavaksi: tarkista `docs/ohjepankki-candidates.md` tai jatka suorituskyky-/
+  kattavuustyötä (esim. DaLA-fi / FinnGEC-evaluointi tai `eval/`-parannukset).
+
 ## 2026-12-29: VISK-lähteet vahvistettu + STYLE_ETTA_QUESTION (61 sääntöä)
 
 - Tehty (`feat/more-rules-and-visk-sources`, haarautettu `main` / `d577c9c`):

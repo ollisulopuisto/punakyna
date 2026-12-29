@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **100% verified non-engine rule sources (61 rules: 57 `verified`, 0 `chapter`, 4 `engine`):**
+  - Promoted `STYLE_PERSON` (`teitittely-oletteko-kokeillut-tata/`) and
+    `DOUBLE_WORD` (`VISK §1736`) to HTTP-200 `verified`.
+  - Expanded `TYPO_PUNCT_SPACE` to catch missing space after `;` (skipping
+    URLs and HTML entities like `&nbsp;`).
+  - Expanded `TYPO_DASH_HYPHEN` to catch spaced double hyphens (` -- ` → ` – `).
+  - Expanded `TYPO_SANAPARI` to preserve clitics (e.g. `"Kokoajanhan"` →
+    `"Koko ajanhan"`).
+  - Synced `README.md` rule-layer summary and test count.
+
+## Unreleased (merged in #74)
+
 - **Verified sources & expansions (61 rules total; 0 FP on 24-article fi.wikipedia sweep):**
   - Promoted `POSTP_PRON_CASE` to `verified` (VISK §687, §691) and expanded it
     from 2 to **13 genitive postpositions** (`kanssa`, `mielestä`, `luona`,

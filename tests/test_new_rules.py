@@ -167,6 +167,7 @@ def test_punct_space():
     for text, fix in (
         ('Mitä kuuluu?Hyvää kiitos.', '? '),
         ('Hieno homma!Lähdetään.', '! '),
+        ('Olen lukenut;mutta en ymmärtänyt.', '; '),
     ):
         res = hits(text, 'TYPO_PUNCT_SPACE')
         assert len(res) == 1 and res[0].replacements == [fix], text
@@ -174,6 +175,7 @@ def test_punct_space():
         'Mitä kuuluu? Hyvää kiitos.',
         'Hieno homma! Lähdetään.',
         'Osoite https://example.com?a=1 toimii.',
+        'Teksti&nbsp;jatkuu.',
         'Mitä?!',
     ):
         assert not hits(clean, 'TYPO_PUNCT_SPACE'), clean
@@ -183,6 +185,7 @@ def test_dash_hyphen():
     for text in (
         'Tämä - kuten monet muutkin - on tärkeää.',
         'Hän tuli eilen - ja lähti heti.',
+        'Hän sanoi -- kuten aina -- olevansa valmis.',
     ):
         res = hits(text, 'TYPO_DASH_HYPHEN')
         assert res and all(r.severity == 'style' and r.replacements == [' \u2013 '] for r in res), text
@@ -318,6 +321,7 @@ def test_more_intransitive_perfect_and_sanapari():
         ('Sitävastoin hän jäi kotiin.', 'Sitä vastoin'),
         ('Se on näinollen selvä.', 'näin ollen'),
         ('Hän on kertakaikkiaan upea.', 'kerta kaikkiaan'),
+        ('Kokoajanhan se satoi.', 'Koko ajanhan'),
     ):
         res = hits(text, 'TYPO_SANAPARI')
         assert len(res) == 1 and res[0].replacements == [fix], text

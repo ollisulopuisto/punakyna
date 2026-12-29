@@ -41,19 +41,13 @@ joita Voikko ei kata, ja kytkettävän neurotason myöhempää käyttöä varten
    2 puuttuu, koska loppuvälimerkin puute hyväksytään keskeneräisissä
    kappaleissa (asetus AcceptUnfinishedParagraphsInGc=1, sama periaate
    kuin LibreOffice-integraatiossa).
-3. **Sääntötaso** (`punakyna/rules.py`) — kapeat, tarkkuus ensin -säännöt:
-   - `DOUBLE_WORD` — sana toistuu peräkkäin
-   - `NEG_CONNEGATIVE` — kieltoverbin liittomuoto ("en tienneet" → "en tiennyt",
-     huom. monikossa "emme tienneet" on oikein; sääntö lukee Voikon
-     FST-merkinnät `[Tk]`/`[Ll][Ru]` eikä arvaile)
-   - `NEG_NUMBER` — pronomini + väärä kieltosana ("He ei" → "He eivät")
-   - `SV_AGREEMENT` — nominatiivinen subjekti + on/ovat-kongruenssi
-     (eksistentiaalilause "Pöydällä on kirjat" jätetään rauhaan)
-   - `CAP_COMMON_NOUN` — kuukausi/viikonpäivä/vuodenaika isolla
-     lauseen sisällä ("Tammikuussa" → "tammikuussa"); sanastossa
-     erisnimeksi tunnistettua sanaa ei koskaan liputeta, ja osuma on
-     aina style-tasoa (sanakirjapohjainen työkalu ei voi tietää
-     tuntematonta sukunimeä, esim. "Hänen sukunimensä on Syksy.")
+3. **Sääntötaso** (`punakyna/rules.py`, `punakyna/registry.py`) —
+   tarkkuus ensin -säännöt kongruenssi-, kieltoverbi-, pilkku-, typografia-,
+   adpositio-, sanapari- ja aakkosellisuusvirheisiin. Koko kattavuus ja
+   vahvistetut lähteet: [docs/coverage-map.md](docs/coverage-map.md)
+   (61 rekisteröityä sääntöä: 57 lähteellistä `verified`, 4 moottorisääntöä).
+   Kuukausi-/viikonpäivä-/vuodenaika-osumat (`CAP_COMMON_NOUN`) ovat aina
+   `style`-tasoa eivätkä liputa sanakirjassa erisnimeksi tunnistettua sanaa.
 4. **Neurotaso** (`punakyna/neural.py`, oletuksena pois) — rajapinta
    sekvensis-malleille. **Mukana ei jaeta mitään mallipainoja**: FinnGEC-työn
    HF-painoilla (advu/finnish-gec-*) ei ole ilmoitettua lisenssiä ja sen
@@ -98,7 +92,7 @@ export PUNAKYNA_LIBVOIKKO_PATH=/polku/jossa/libvoikko.so.1           # jos ei va
 python -m punakyna teksti.txt          # luettava tuloste
 python -m punakyna --json teksti.txt   # JSON, merkkisijainnit alkuperäiseen tekstiin
 cat teksti.txt | python -m punakyna
-python -m pytest tests/              # yksikkötestit (13 kpl)
+python -m pytest tests/              # yksikkö- ja integraatiotestit
 python eval/evaluate.py              # savutestiarviointi
 ```
 
