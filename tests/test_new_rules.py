@@ -444,9 +444,8 @@ def test_expanded_rules_imp_num_comp_hyphen_vrt():
         assert len(hits(bad, 'NUM_NOUN_CASE')) == 1, bad
     for ok in ('Kaksi taloa on isoja.', 'Kolme lasta leikkii.', 'Hän osti 5 kirjaa.'):
         assert not hits(ok, 'NUM_NOUN_CASE'), ok
-    # WORD_DOUBLE_COMP: myös muut sijat kuin yksikön nominatiivi, paitsi mon. partitiivi
-    assert hits('Hän on enemmän parempaa mieltä.', 'WORD_DOUBLE_COMP')[0].replacements == ['parempaa']
-    assert not hits('Tarvitsen enemmän parempia ideoita.', 'WORD_DOUBLE_COMP')
+    # WORD_DOUBLE_COMP: myös monikon nominatiivi
+    assert hits('Uudet mallit ovat enemmän paremmat.', 'WORD_DOUBLE_COMP')[0].replacements == ['paremmat']
     # TYPO_NUM_HYPHEN: uudet johdokset
     for text, fix in (
         ('Kyseessä on 5 henkinen perhe.', '5-henkinen'),
@@ -462,3 +461,32 @@ def test_expanded_rules_imp_num_comp_hyphen_vrt():
     # TYPO_ABBR_DOT: vrt
     assert hits('Tämä eroaa (vrt s. 5).', 'TYPO_ABBR_DOT')[0].replacements == ['vrt.']
     assert not hits('Tämä eroaa (vrt. s. 5).', 'TYPO_ABBR_DOT')
+
+
+def test_double_comp_only_in_the_nominative():
+    """Muissa sijoissa "enemmän" on usein oma määränsä: "maksaa enemmän / paremmasta"."""
+    for clean in (
+        'Maksan enemmän paremmasta laadusta.',
+        'Kuluttajat maksavat enemmän nopeammasta yhteydestä.',
+        'Meidän pitää tehdä enemmän paremman maailman puolesta.',
+        'Haluan enemmän parempaa kahvia.',
+        'Tarvitsen enemmän parempia ideoita.',
+        'Panostamme enemmän parempaan palveluun.',
+        'Hän luottaa enemmän vanhempiin työntekijöihin.',
+    ):
+        assert not hits(clean, 'WORD_DOUBLE_COMP'), clean
+
+
+def test_negative_imperative_with_its_verb_later():
+    """Kieltosanan ja -ko/-kö-muodon välissä saa olla partisiippi tai verbiltä näyttävä sana."""
+    for clean in (
+        'Älkää väsyneinä ajako autoa.',
+        'Älkää humaltuneina menkö veteen.',
+        'Älkää muista välittäkö.',
+        'Älkää väsyneinä tai muuten huonossa kunnossa ajako autoa.',
+        'Älkää väsyneinä, sairaina tai humalassa ajako autoa.',
+        'Älköön kukaan väsyneenä ajako autoa.',
+    ):
+        assert not hits(clean, 'NEG_CONNEGATIVE'), clean
+    for bad in ('Älkää tee sitä, älkää menkö sinne.', 'Älkää tulkaa tänne.', 'Älkää tee sitä älkääkä menkö sinne.'):
+        assert len(hits(bad, 'NEG_CONNEGATIVE')) == 1, bad
