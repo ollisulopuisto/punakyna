@@ -7,11 +7,11 @@ from punakyna.style import StyleProfile
 
 
 def test_ellipsis_dots_and_colon_space():
-    for text in ('Tämä on kesken....', 'Ja sitten......'):
+    for text in ('Tämä on kesken....', 'Ja sitten.....'):
         res = [s for s in check_text(text, use_spelling=False, use_gc=False)
                if s.rule == 'TYPO_ELLIPSIS_DOTS']
         assert len(res) == 1 and res[0].replacements == ['…'], text
-    for clean in ('Tämä on kesken...', 'Tämä on kesken…', 'Tämä on lopussa.'):
+    for clean in ('Tämä on kesken...', 'Tämä on kesken…', 'Tämä on lopussa.', 'Nimi: ........'):
         assert not [s for s in check_text(clean, use_spelling=False, use_gc=False)
                     if s.rule == 'TYPO_ELLIPSIS_DOTS'], clean
 

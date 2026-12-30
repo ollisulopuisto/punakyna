@@ -277,8 +277,8 @@ def test_check_passthrough_and_legacy_400_fallback(monkeypatch):
         def __init__(self, body):
             self._body = body
 
-        def read(self):
-            return self._body
+        def read(self, n=None):
+            return self._body if n is None else self._body[:n]
 
         def __enter__(self):
             return self
@@ -293,7 +293,7 @@ def test_check_passthrough_and_legacy_400_fallback(monkeypatch):
             raise item
         return FakeResp(json.dumps({'suggestions': item}).encode('utf-8'))
 
-    monkeypatch.setattr(urllib.request, 'urlopen', fake_urlopen)
+    monkeypatch.setattr(mod._OPENER, 'open', fake_urlopen)
 
     # Modern server receives ignore_words and style_profile.officialese.
     responses.append([{'rule': 'STYLE_OFFICIALESE'}])

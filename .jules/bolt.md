@@ -1,5 +1,12 @@
 # Bolt's Journal - Critical Learnings
 
+> **Audit Note (PR #79 review):**
+> - Historical Bolt #1–#6 benchmarks lack a committed standalone bench script or corpus; measurements were run ad-hoc on macOS arm64, Python 3.13, Homebrew `libvoikko 4.3.3` + `voikko-fi 2.6`.
+> - **Bolt #3** (`_RE_DATE_SPACE_GATE`) and **Bolt #6** (`_RE_BARE_URL_GATE` + `_RE_FOOTNOTE_DEF`) compare gated vs. ungated *newly added* rules, not vs. `main` (relative to `main`, those rules add net cost, which the gates minimize).
+> - **Bolt #5** warm `-91.9%` / `-91.7%` reflects `libvoikko`'s 1-slot paragraph cache on repeated identical input; the production-relevant figure for unique docs is cold dirty `-35.7%` (`64.503 → 41.494 ms`).
+> - **Bolt #4** synthetic distribution: 400 non-overlapping 5-char spans spaced every 10 chars, 800 queries (400 hits + 400 misses).
+> - **Bolt #2** `_LV_END` clitic regression was identified in PR #79 review and fixed.
+
 ## 2026-12-30 - Bolt #6: Gate `_RE_BARE_URL` at each `_RE_BARE_URL_GATE` match & tighten `_RE_FOOTNOTE_DEF` (−44.5% to −82.4%)
 **Learning:** On real repository Markdown files, `_RE_BARE_URL` consumed 41–60% of `mask_markdown_with_spans()` runtime because its boolean gate `\.[a-zA-Z]{2,}/` matched `.py/`, `.md/`, and `https://.../` links even when zero bare URLs existed, triggering an unanchored full-text scan of `(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+`. Anchoring `_RE_BARE_URL.match(text, pos)` on `_RE_BARE_URL_GATE.finditer(text)` (walking back to host start with C-level `rstrip(_HOST_CHARS)`) and tightening `_RE_FOOTNOTE_DEF`'s gate to `'[^' in text and ']:' in text` sped up every repo Markdown file **1.80×–5.67×** (interleaved A/B, 31 rounds: `README.md` `1.05 → 0.47 ms` −54.9%, `TODO.md` `3.10 → 1.21 ms` −61.0%, `docs/threat-model.md` `0.13 → 0.02 ms` −82.4%, `synth_50k` `4.83 → 3.18 ms` −34.2%) with 100% identical `(masked, spans)` parity.
 **Action:** When a regex gate already matches the anchor inside each candidate (like `\.[a-zA-Z]{2,}/`), iterate its matches and walk back to the start instead of using it as a boolean to re-scan the whole document.

@@ -171,14 +171,29 @@ def _load_ignore_words():
     return cleaned[:500] or None
 
 
+MAX_RESPONSE = 4 * 1024 * 1024  # 4 MB
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # tunnus ei saa seurata uudelleenohjausta toiseen osoitteeseen
+
+
+_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 def _post_check(payload, token):
     body = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(
         'http://127.0.0.1:%d/check' % _api_port(), data=body,
         headers={'Content-Type': 'application/json',
                  'Authorization': 'Bearer ' + token})
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return json.loads(resp.read().decode('utf-8'))['suggestions']
+    with _OPENER.open(req, timeout=10) as resp:
+        raw = resp.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError('palvelimen vastaus ylittää kokorajan')
+        return json.loads(raw.decode('utf-8'))['suggestions']
 
 
 def _check(sentence, token, style_profile=None, ignore_words=None):

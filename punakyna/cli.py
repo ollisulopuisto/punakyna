@@ -80,6 +80,11 @@ def _gh_escape(msg):
     return msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
 
 
+def _gh_prop_escape(val):
+    return (val.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            .replace(':', '%3A').replace(',', '%2C'))
+
+
 def _load_wordlist(path):
     words = []
     with open(path, encoding='utf-8') as f:
@@ -216,16 +221,55 @@ def main(argv=None):
         serve(port=args.port, style_profile=style, token=token,
               exit_with_parent=args.exit_with_parent)
         return 0
-    targets = _collect_targets(args.files) if args.files else [None]
+    if args.files:
+        targets = []
+        for raw in args.files:
+            found = _collect_targets([raw])
+            if not found:
+                print(f'Virhe: hakemistosta "{raw}" ei löytynyt tarkistettavia '
+                      f'tiedostoja (.txt, .md, .markdown).', file=sys.stderr)
+                return 2
+            targets.extend(found)
+    else:
+        targets = [None]
     multi = len(targets) > 1
+    if multi and args.apply:
+        print('Virhe: --apply tukee vain yhtä tiedostoa kerrallaan.', file=sys.stderr)
+        return 2
+    if multi and args.html:
+        print('Virhe: --html tukee vain yhtä tiedostoa kerrallaan.', file=sys.stderr)
+        return 2
     fmt = args.format or ('json' if args.json else 'text')
     ignore_rules = {r.strip() for r in args.ignore_rules.split(',') if r.strip()} or None
     ignore_words = {w.strip() for w in args.ignore_words.split(',') if w.strip()}
     if not args.no_user_wordlist:
         from .wordlist import load_user_words
-        ignore_words.update(load_user_words())
+        try:
+            ignore_words.update(load_user_words())
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f'Virhe: käyttäjän sanalistaa ei voitu lukea: {exc}', file=sys.stderr)
+            return 2
     if args.wordlist:
-        ignore_words.update(_load_wordlist(args.wordlist))
+        try:
+            ignore_words.update(_load_wordlist(args.wordlist))
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f'Virhe: sanalistaa "{args.wordlist}" ei voitu lukea: {exc}', file=sys.stderr)
+            return 2
+    loaded = []
+    for target in targets:
+        try:
+            if target is None:
+                text = sys.stdin.read()
+            else:
+                with open(target, encoding='utf-8', newline='') as f:
+                    text = f.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            if target is None:
+                print(f'Virhe: syötettä ei voitu lukea (stdin): {exc}', file=sys.stderr)
+            else:
+                print(f'Virhe: tiedostoa "{target}" ei voitu lukea: {exc}', file=sys.stderr)
+            return 2
+        loaded.append((target, text))
     fail_rank = _SEV_RANK[args.fail_on] if args.fail_on else None
     should_fail = False
     max_issues = args.max_issues
@@ -233,8 +277,7 @@ def main(argv=None):
     total_shown = 0
     json_multi = {}
     agg_words = agg_sents = agg_suggs = 0
-    for target in targets:
-        text = open(target, encoding='utf-8').read() if target else sys.stdin.read()
+    for target, text in loaded:
         label = target or 'stdin'
         use_md = (args.markdown or (bool(target) and target.lower().endswith(('.md', '.markdown')))) and not args.no_markdown
         check_input = text
@@ -302,10 +345,12 @@ def main(argv=None):
                 print(f'{label}:{line}:{col}: {s.severity} [{s.rule}] {s.message}')
         elif fmt == 'github':
             starts = _line_starts(text)
+            esc_file = _gh_prop_escape(label)
             for s in shown_suggs:
                 line, col = _line_col(starts, s.start)
                 lvl = _GH_LEVEL.get(s.severity, 'notice')
-                print(f'::{lvl} file={label},line={line},col={col},title={s.rule}::{_gh_escape(s.message)}')
+                esc_title = _gh_prop_escape(s.rule)
+                print(f'::{lvl} file={esc_file},line={line},col={col},title={esc_title}::{_gh_escape(s.message)}')
         else:
             if multi and (shown_suggs or not suggs):
                 print(f'=== {label} ===')

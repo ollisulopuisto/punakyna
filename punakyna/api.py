@@ -133,6 +133,8 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
             pass  # tekstisisältöä ei logata
 
         def _send(self, code, payload, close=False):
+            if close:
+                self.close_connection = True
             body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
             self.send_response(code)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -149,7 +151,8 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                 self.wfile.write(body)
 
         def _reject(self):
-            self._send(404, {'error': 'tuntematon polku'})
+            self._drain_available()
+            self._send(404, {'error': 'tuntematon polku'}, close=True)
 
         def _drain_available(self, cap=MAX_BODY):
             """Lue saapunut runkopuskuri blokkaamatta (estää RST:n, kun
@@ -177,12 +180,14 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
             return None
 
         def do_OPTIONS(self):
-            self._send(404, {'error': 'tuntematon polku'})  # ei preflight-tukea
+            self._drain_available()
+            self._send(404, {'error': 'tuntematon polku'}, close=True)  # ei preflight-tukea
 
         def do_GET(self):
             guard = self._common_guards()
             if guard:
-                return self._send(*guard)
+                self._drain_available()
+                return self._send(*guard, close=True)
             if self.path == '/health':
                 self._send(200, {'status': 'ok', 'service': 'punakyna'})
             elif self.path == '/rules':
@@ -195,7 +200,8 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                     for r in REGISTRY
                 ]})
             elif self.path == '/check':
-                self._send(405, {'error': 'käytä POST /check'})
+                self._drain_available()
+                self._send(405, {'error': 'käytä POST /check'}, close=True)
             else:
                 self._reject()
 
@@ -204,23 +210,30 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
         def do_POST(self):
             guard = self._common_guards()
             if guard:
-                return self._send(*guard)
+                self._drain_available()
+                return self._send(*guard, close=True)
             if self.path != '/check':
                 return self._reject()
             valid = current_tokens()
             if valid is not None:
-                auth = self.headers.get('Authorization', '')
-                if not any(hmac.compare_digest(auth, f'Bearer {t}')
+                auth_bytes = self.headers.get('Authorization', '').encode('utf-8')
+                if not any(hmac.compare_digest(auth_bytes, f'Bearer {t}'.encode('utf-8'))
                            for t in valid):
-                    return self._send(401, {'error': 'tunnus puuttuu tai on virheellinen'})
+                    self._drain_available()
+                    return self._send(401, {'error': 'tunnus puuttuu tai on virheellinen'}, close=True)
             ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
             if ctype != 'application/json':
                 # Torjuu selaimen cross-origin "simple requestit"
                 # (text/plain, application/x-www-form-urlencoded).
-                return self._send(415, {'error': 'vaaditaan Content-Type: application/json'})
+                self._drain_available()
+                return self._send(415, {'error': 'vaaditaan Content-Type: application/json'}, close=True)
+            if self.headers.get('Transfer-Encoding'):
+                self._drain_available()
+                return self._send(411, {'error': 'Transfer-Encoding ei tuettu'}, close=True)
             raw_length = self.headers.get('Content-Length')
             if raw_length is None:
-                return self._send(411, {'error': 'Content-Length puuttuu'})
+                self._drain_available()
+                return self._send(411, {'error': 'Content-Length puuttuu'}, close=True)
             try:
                 length = int(raw_length)
             except ValueError:
@@ -240,10 +253,12 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                 text = payload['text']
                 if not isinstance(text, str):
                     raise TypeError
+            except RecursionError:
+                return self._send(400, {'error': 'liian syvä JSON'}, close=True)
             except (ValueError, TypeError, KeyError):
                 return self._send(400, {'error': 'odotettiin JSON: {"text": "..."}'})
             if len(text) > max_text:
-                return self._send(413, {'error': f'teksti yli {max_text} merkkiä'})
+                return self._send(413, {'error': f'teksti yli {max_text} merkkiä'}, close=True)
             ignore_words = payload.get('ignore_words')
             if ignore_words is not None:
                 if (not isinstance(ignore_words, list)

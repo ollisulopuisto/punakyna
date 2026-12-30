@@ -91,6 +91,8 @@ _OFFICIALESE_POSTP = {
     'puitteissa': 'Harkitse ilmauksen "puitteissa" korvaamista selkeämmällä ilmauksella (esim. "aikana", "avulla", "mukaan").',
     'toimesta': 'Harkitse paperisen "toimesta"-ilmauksen korvaamista aktiivilla (kuka tekee?).',
 }
+# Idiomaattiset virasta/tehtävästä vapauttamisen ilmaukset ("vapautettiin toimesta").
+_IDIOMATIC_TOIMESTA_VERBS = frozenset(('vapauttaa', 'erottaa', 'pidättää', 'irtisanoa'))
 
 
 def excluded_text(text):
@@ -155,6 +157,12 @@ def check_style(sentence, offset, tokens, voikko, cache, profile):
         for idx, tok in enumerate(words):
             low = tok.lower
             if hint := _OFFICIALESE_POSTP.get(low):
+                if low == 'toimesta' and any(
+                    a.get('CLASS') == 'teonsana' and a.get('BASEFORM') in _IDIOMATIC_TOIMESTA_VERBS
+                    for pw in words[max(0, idx - 3):idx]
+                    for a in _analyze(voikko, pw.text, cache)
+                ):
+                    continue
                 out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
                     offset + tok.start, offset + tok.end,
                     f'Tyylivinkki: {hint}', []))
@@ -166,13 +174,13 @@ def check_style(sentence, offset, tokens, voikko, cache, profile):
                     nxt = words[idx + 1]
                     out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
                         offset + tok.start, offset + nxt.end,
-                        f'Tyylivinkki: substantiivityylin "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä "{direct}".', []))
+                        f'Tyylivinkki: substantiivityylin "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä (perusmuoto: "{direct}").', []))
                 elif an:
                     for a in an:
                         if a.get('CLASS') == 'teonsana' and (lv := _LIGHT_VERB_NOUN.get((a.get('BASEFORM'), nlow))):
                             nxt = words[idx + 1]
                             out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
                                 offset + tok.start, offset + nxt.end,
-                                f'Tyylivinkki: ilmauksen "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä "{lv}".', []))
+                                f'Tyylivinkki: ilmauksen "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä (perusmuoto: "{lv}").', []))
                             break
     return out

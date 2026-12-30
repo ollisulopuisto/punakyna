@@ -35,6 +35,8 @@ from punakyna import tokenfile
 from punakyna import wordlist
 
 MAX_MESSAGE = 2 * 1024 * 1024  # 2 MB
+MAX_DRAIN = 4 * MAX_MESSAGE    # 8 MB; yli taman kehystys suljetaan
+_DRAIN_CHUNK = 65536
 MAX_IGNORE_WORDS = 500
 MAX_IGNORE_RULES = 200
 MAX_ITEM_LEN = 100
@@ -47,6 +49,21 @@ _VALID_NARRATORS = frozenset(('any', 'mina', 'me'))
 _VALID_READERS = frozenset(('any', 'sina', 'te'))
 
 
+class _FrameDesync(ValueError):
+    """Kehystys rikkoutui (ylisuuri runko typistetty tai ylittaa drain-rajan)."""
+
+
+def _drain_message(stream, length):
+    if length > MAX_DRAIN:
+        raise _FrameDesync('liian suuri viesti')
+    remaining = length
+    while remaining > 0:
+        chunk = stream.buffer.read(min(_DRAIN_CHUNK, remaining))
+        if not chunk:
+            raise _FrameDesync('typistetty ylisuuri viesti')
+        remaining -= len(chunk)
+
+
 def read_message(stream):
     """Lue yksi kehys. Palauttaa None EOF:ssa (katkaistu/typistetty otsake).
 
@@ -57,6 +74,7 @@ def read_message(stream):
         return None  # EOF tai typistetty otsake: lopeta siististi
     (length,) = struct.unpack('<I', header)
     if length > MAX_MESSAGE:
+        _drain_message(stream, length)
         raise ValueError('liian suuri viesti')
     body = stream.buffer.read(length)
     if len(body) < length:
@@ -224,6 +242,9 @@ def main(api_port=8377):
     while True:
         try:
             msg = read_message(sys.stdin)
+        except _FrameDesync:
+            write_message(sys.stdout, {'error': 'virheellinen viesti'})
+            return 0
         except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
             write_message(sys.stdout, {'error': 'virheellinen viesti'})
             continue

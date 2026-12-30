@@ -5,6 +5,7 @@ suojataan html.escape()-funktiolla (XSS-turvallinen).
 """
 import html
 
+from .pipeline import _IntervalTracker, _is_valid_span
 from .registry import BY_ID
 from .stats import text_stats
 
@@ -90,11 +91,18 @@ def _render_highlighted_text(text, suggestions):
     # Valitse päällekkäisistä tärkein korostus merkkitasolle ja palauta sen indeksit.
     if not suggestions:
         return html.escape(text), set()
-    indexed = list(enumerate(suggestions, 1))
+    text_len = len(text)
+    indexed = [
+        (idx, s) for idx, s in enumerate(suggestions, 1)
+        if _is_valid_span(s.start, s.end, text_len)
+    ]
+    if not indexed:
+        return html.escape(text), set()
     events = sorted(indexed, key=lambda p: (-_SEV_RANK.get(p[1].severity, 0), p[1].start, p[1].end, p[0]))
+    tracker = _IntervalTracker()
     chosen = []
     for idx, s in events:
-        if any(s.start < c.end and c.start < s.end for _, c in chosen):
+        if not tracker.add_if_disjoint(s.start, s.end):
             continue
         chosen.append((idx, s))
     chosen.sort(key=lambda p: p[1].start)
@@ -121,10 +129,11 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     read_str = f'{mins} min {secs} s' if mins else f'{secs} s'
     ttr_pct = round(st['type_token_ratio'] * 100.0, 1)
     highlighted, chosen_ids = _render_highlighted_text(text, suggestions)
+    text_len = len(text)
     items = []
     for idx, s in enumerate(suggestions, 1):
         spec = BY_ID.get(s.rule)
-        frag = html.escape(text[s.start:s.end])
+        frag = html.escape(text[s.start:s.end]) if _is_valid_span(s.start, s.end, text_len) else ''
         msg = html.escape(s.message)
         rule_id = html.escape(s.rule)
         esc_sev = html.escape(s.severity)
