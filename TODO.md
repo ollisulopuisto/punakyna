@@ -1,5 +1,12 @@
 # TODO
 
+## 2026-12-30 (wave 11): selainlaajennoksen parannukset & `ignore_words`-pikapolku
+
+- Tehty 2 rinnakkaisen aliohjelma-agentin avulla (`feat/wave11-bolt10-suggest-and-batch10`, pinottu PR #85:n päälle):
+  - **Selainlaajennos (`adapters/browser/extension/background.js`, `tests/test_browser_adapter.py`):** näyttää korjausehdotukset (`→ ...`, enintään 3) ja `Pitkät (>15): X` -tilaston yhteenvetopaneelissa (`textContent`, ei `innerHTML`:ää; `node`-DOM- ja XSS-testi).
+  - **`ignore_words`-pikapolku (`punakyna/pipeline.py`, `tests/test_pipeline_ignore_fastpath.py`):** ohittaa `voikko.spell()`- ja `voikko.suggest()`-kutsut ohitetuille sanoille (myös generaattoreilla) ja estää ohitettujen `SPELL`/`SPELL_UNKNOWN`-välien piilottamasta päällekkäisiä `VOIKKO_GC`- tai tyylihavaintoja.
+- Seuraavaksi: odota PR #80–#86 yhdistämistä; harkitse laajempaa held-out-arviointiaineistoa (`ROADMAP.md` 1) ja macOS `Punakynä.app` -kytkentöjä (`ROADMAP.md` 5).
+
 ## 2026-12-30 (wave 9–10): Bolt #9, tilastosiru, `client.py`-kovennus, suodatinnollaus & erä 9
 
 - **Wave 9 (PR #84):** Bolt #9 `_fast_tokenize_sentence()` (`tok_readme` `−47,9 %`, `tok_dirty` `−61,1 %`, `check_readme_warm` `−16,5 %`, pariteetti `3ca0443`), HTML-raportin `Pitkät virkkeet (>15)` -siru, `docs/cli-and-api.md`-synkronointi sekä `virkakieli` Wikipedia-sweep (50 068 sanaa, 0 väärää hälytystä).
