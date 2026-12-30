@@ -1,5 +1,85 @@
 # Agent instructions
 
+- 2026-12-30 (wave 4 parallel subagent build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **Batch 6 verified rules (`tests/test_batch6_rules.py`, 76 rules: 72 `verified`, 0 `chapter`, 4 `engine`):** added `STYLE_PERCENT_UNIT`, `TYPO_UNIT_NO_DOT`; expanded `PERFECT_PASSIVE_PARTICIPLE` (38 → **60** verbs), `TYPO_NUM_HYPHEN` (29 → **60** stems), `TYPO_SANAPARI` (52 → **62** pairs), `SV_NUMBER_NONOLLA` (`sekä...että` + non-`olla` sg3), `TYPO_CURRENCY_ORDER` (`£`), `TYPO_DEGREE_SPACE` (angle degrees). Synced `test_rule_accuracy_matrix.py`.
+  - **Bolt #6 (`punakyna/markdown_mask.py`, `tests/test_mask_perf.py`):** anchored `_RE_BARE_URL` on `_RE_BARE_URL_GATE.finditer()` + tightened `_RE_FOOTNOTE_DEF` gate (`1.80×–5.67×` faster across repo Markdown files; 100% parity).
+  - **CLI UX (`punakyna/cli.py`, `tests/test_cli_ux.py`):** `--context` (Unicode/tab/emoji/CRLF-aware `^^^` carets) and `--max-issues N` (`--fail-on` still evaluates full findings).
+  - **Style preset strings (`punakyna/style.py`, `tests/test_style.py`, `tests/test_api_logic.py`):** `StyleProfile.from_value()` accepts `"standard"`, `"writing"`, `"virkakieli"`, `"selkokieli"`.
+
+- 2026-12-30 (wave 3 parallel subagent build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **Long-doc `VOIKKO_GC` cliff (`punakyna/pipeline.py`, `tests/test_voikko_gc_longdoc.py`):** fixed `libvoikko 4.3.3`'s undocumented 500-token GC sentence cliff and 200-sentence cap via `_GC_CHUNK_THRESHOLD = 4000` chunking with exact codepoint offsets (`README.md` `0 → 40` hits; short docs stay unsplit).
+  - **Batch 5 verified rules (`tests/test_batch5_rules.py`, 74 rules: 70 `verified`, 0 `chapter`, 4 `engine`):** added `TYPO_PERCENT_COMPOUND`, `STYLE_ABBR_KTS`; expanded `POSTP_PRON_CASE` (13 → **39** postpositions, 234 Voikko-verified forms), `NUM_NOUN_CASE` (`puolitoista`, VISK §781), `TYPO_ABBR_NO_DOT` (`psta`, `tri`), `TYPO_SANAPARI` (+3). Updated `test_rule_accuracy_matrix.py`.
+  - **API tests & fixes (`tests/test_api_logic.py`, `punakyna/api.py`):** 74 socket-less tests; fixed unhashable `min_severity` `TypeError` (→ `400`), negative `Content-Length` (→ `400` + `close=True`), `413` `close=True`, and `do_POST` `_common_guards()` ordering.
+  - **Docs (`docs/cli-and-api.md`):** Finnish CLI/API/adapter guide (35/35 flags verified against `--help`).
+
+- 2026-12-30 (wave 2 parallel subagent build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **Bolt #5 (`punakyna/voikko_gc.py`, `tests/test_voikko_gc_perf.py`):** switched `VoikkoGC.check()` to `voikkoNextGrammarErrorUcs4` (with `Cstr` fallback on 16-bit `wchar_t`): warm 13 KB unique docs `4.294 → 0.346 ms` (−91.9%, 12.4×) clean / `28.336 → 2.339 ms` (−91.7%, 12.1×) dirty; cold dirty `64.503 → 41.494 ms` (−35.7%, 1.55×); 100% parity. Rejected `\n\n` splitting (thrashed libvoikko's 1-slot paragraph cache).
+  - **Markdown masker (`punakyna/markdown_mask.py`):** added footnote def/ref, GFM table delimiter row, and bare URL masking (`docs/` + `eval/RESULTS.md` `3858 → 3713`, `-145`; avoided `libvoikko` bailout on table delimiters).
+  - **Rule accuracy matrix (`tests/test_rule_accuracy_matrix.py`):** 58/58 default-on rules + 4/4 opt-in style rules verified (`64 passed`).
+  - **Diacritic polish (`punakyna/rules.py`):** fixed `"-päätteinen vastike"` and `"edellä ei käytetä"`.
+
+- 2026-12-30 (parallel subagent build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **Browser adapter (`adapters/browser/`):** validated `handle_message()` with full check param pass-through, `rules`/`add_word`/`remove_word`/`list_words`, spoof resistance, XSS-safe floating summary panel (`tests/test_browser_adapter.py`, 47 passed).
+  - **LibreOffice adapter (`adapters/libreoffice/xproofreader/`):** `make_oxt.py` bundles `wordlist.py`; dialog adds presets (`standard`/`writing`/`virkakieli`/`selkokieli`), `officialese`, `max_sentence_words`; proofreader passes `ignore_words` with HTTP 400 legacy fallback (`tests/test_lo_features.py`).
+  - **Stats & HTML report (`punakyna/stats.py`, `punakyna/report.py`):** O(n) Finnish sentence splitter (abbreviations, dates, clock times, decimals), lexical diversity (`unique_words`, `type_token_ratio`), `#pk-issue-N` jump links, offline severity filters, `@media print` (`tests/test_stats_report_edge.py`).
+  - **Dogfooding FP & bug fixes (`tests/test_dogfood_regressions.py`):** `PUNCT_COMMA_LAUSEENVASTIKE` (`_REL_ALL`, `pois lukien`), `NEG_CONNEGATIVE` (quote/paren/asterisk bounds + contrastive `, ei <A-inf>`), `ATTR_AGREEMENT` (`+-/` joiners), `PUNCT_COMMA_SUBORD` (`vain jos`), `_url_or_email()` bare URLs, `TYPO_DASH_HYPHEN` (`| - |`), `check_text()` early `min_severity` validation, `parser_tier.py` `PSV_NUMBER` `PROPN` guard.
+  - **Bolt #4** (`.jules/bolt.md`): O(N log N) `_merge_spans()`/`_overlaps_any()` (`54.008 → 0.681 ms`, −98.7%, 79.3×); `parser_tier.py` precomputed `feats_by_id`/`children_by_id`.
+
+- 2026-12-30 (continuous build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **API & client (`punakyna/api.py`, `punakyna/client.py`):** added
+    `GET /rules` (+ `client.rules()`) and validated `ignore_words`,
+    `ignore_rules`, `min_severity`, `include_stats`, `include_fixed` on
+    `POST /check`.
+  - **Persistent wordlist (`punakyna/wordlist.py`):** atomic user dictionary
+    respecting `PUNAKYNA_CONFIG`, CLI `--add-word`/`--remove-word`/
+    `--list-words`/`--no-user-wordlist` and `--rules`.
+  - **Markdown & HTML report:** `punakyna/markdown_mask.py` (auto-enabled on
+    `.md`/`.markdown`, exact codepoint offsets preserved) and
+    `punakyna/report.py` (`--html`, offline, XSS-safe, dark/light CSS).
+  - **Rules & style:** expanded `STYLE_OFFICIALESE` (`suorittaa` + light-verb
+    pairs), `TYPO_RANGE_HYPHEN` (spaced en dash `1995 – 2003`), `TYPO_SANAPARI`
+    (+6 verified pairs), linear-time `apply_fixes()`.
+  - **Dogfood fixes** (`README.md` + `docs/style-advice.md`: **295 → 99
+    findings, −66.4%**, only the 2 intentional example errors remain): fixed
+    real `NEG_CONNEGATIVE` FP (`"ei aidon puhujan validoima"` where `"aidon"`
+    homographs with verb `"aitoa"`), skipped `VOIKKO_GC` code 2 on `\n\n` paragraph breaks,
+    added `mask_markdown_with_spans()` / `filter_masked_suggestions()` for
+    masked-span border false alarms, excluded Finnish case suffixes
+    (`ctypes:llä`, `libvoikko:ssa`) from `TYPO_COLON_SPACE`, added multi-file /
+    recursive directory CLI (`--format {text,json,compact,github}`, `--fail-on`),
+    and handled `BrokenPipeError` cleanly.
+  - **Bolt #3** (`.jules/bolt.md`): gated `_RE_DATE_SPACE` behind
+    `_RE_DATE_SPACE_GATE = re.compile(r'\d\.[ \t]+\d')` (interleaved A/B
+    `49.674 → 3.892 ms`, −92.2%).
+  - **314 non-socket tests pass (18 skipped)**, smoke eval 0/41 FP, ruff F,E9 clean.
+
+- 2026-12-30 (editing suite on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - Added `punakyna/stats.py` (`text_stats()`, `format_stats()`), safe
+    `apply_fixes()` / `unified_diff_fixes()` and `ignore_words`/`ignore_rules`/
+    `min_severity` in `punakyna/pipeline.py`, CLI flags (`--diff`, `--apply`,
+    `--stats`, `--min-severity`, `--ignore-rules`, `--ignore-words`,
+    `--wordlist`, `--officialese`, `--profile {standard,writing,virkakieli,selkokieli}`),
+    `writing`/`selkokieli` presets + opt-in `STYLE_OFFICIALESE` in `style.py`,
+    and `TYPO_ELLIPSIS_DOTS` + `TYPO_COLON_SPACE` in `rules.py`.
+  - **72 rules total: 68 `verified`, 0 `chapter`, 4 `engine`**. Tests in
+    `tests/test_editing_features.py`.
+
+- 2026-12-30 (working tree on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
+  - **Bolt #1 & #2** (`.jules/bolt.md`):
+    - Gated full-text lookbehind regexes in `_check_fulltext_typo()` behind
+      C-level substring checks (`1.203 → 0.765 ms`, −36.4%; warm `check_text`
+      `7.727 → 6.911 ms`, −10.6%).
+    - Suffix-gated `_lv_marker()` with `_LV_END` (interleaved A/B
+      `25.764 → 13.464 ms`, −47.7%), removed duplicate `_lv_first_fin()` call
+      in `_r_comma_lauseenvastike()`, and localized attributes in
+      `_r_attr_agreement()`. Reverted `_r_comma_indirect_q()` reorder (+4.8%).
+  - **Batch 3 (69 rules: 65 `verified`, 0 `chapter`, 4 `engine`):**
+    Added `TYPO_DATE_SPACE`, `TYPO_DEGREE_SPACE`, `TYPO_UNIT_CASE_COLON`;
+    expanded `TYPO_SANAPARI` (`yhtaikaa`, `kaikenaikaa`), `STYLE_PLEONASM`
+    (`kuten esim.`, `esim. esimerkiksi`, `muun muassa mm.`), and `SV_AGREEMENT`
+    (`sekä X että Y on` → `ovat`, skipping passive perfect ahead).
+  - 303 non-socket tests pass (18 skipped), smoke eval 0/41 FP, ruff F,E9 clean.
+
 - 2026-12-29 (`feat/batch-66-rules`, off `main` `a3702be`):
   Added 5 verified rules (**66 rules: 62 verified, 0 chapter, 4 engine**):
   `ADPOS_PRON_PART` (`VISK §692, §699, §1234`, `error`), `TYPO_CURRENCY_ORDER`

@@ -7,6 +7,8 @@ from typing import List
 
 from .voikko_compat import Token
 
+from bisect import bisect_left
+import re
 import threading
 
 from .backend_voikko import get_native_handle, get_voikko
@@ -57,17 +59,130 @@ _GC_KIND = {
 }
 
 
+# libvoikko 4.3.3 käsittelee koko voikkoNextGrammarError*-syötteen yhtenä
+# kappaleena ja voi vaieta kokonaan (0 virhettä) yli 500 tokenin yhdestä
+# GC-virkkeestä (esim. README.md[:5396] vs [:5395]) tai katkaista tarkistuksen
+# 200 virkkeen jälkeen. Yli kynnyksen menevät tekstit jaetaan tyhjien rivien
+# kohdalta; lyhyet tekstit menevät yhdellä kutsulla (ei välimuistin thrashingia).
+_GC_CHUNK_THRESHOLD = 4000
+_GC_TOKEN_THRESHOLD = 450
+_GC_BLANK_LINE_RE = re.compile(r'\r?\n[ \t]*\r?\n+')
+_GC_SENT_BREAK_RE = re.compile(r'[.!?](?:[ \t]+|\r?\n)')
+_GC_TOKEN_RE = re.compile(r'\w+|[^\w\s]')
+_GC_ABBREVS = frozenset((
+    'esim', 'jne', 'tms', 'yms', 'mm', 'ym', 'ns', 'ts', 'ks', 'vrt',
+    'huom', 's', 'v', 'alk', 'puh', 'os', 'toim', 'prof',
+))
+
+
+def _is_abbrev_before_dot(text, dot_pos):
+    """Tarkista, päättyykö dot_pos-kohdan piste yleiseen suomen lyhenteeseen."""
+    if dot_pos <= 0 or text[dot_pos] != '.':
+        return False
+    j = dot_pos
+    while j > 0 and text[j - 1].isalpha():
+        j -= 1
+    if j == dot_pos or (j > 0 and text[j - 1] == '.'):
+        return False
+    return text[j:dot_pos].lower() in _GC_ABBREVS
+
+
+def _needs_gc_chunking(text, limit=_GC_CHUNK_THRESHOLD, token_limit=_GC_TOKEN_THRESHOLD):
+    if len(text) > limit:
+        return True
+    if len(text) < token_limit:
+        return False
+    return len(_GC_TOKEN_RE.findall(text)) >= token_limit
+
+
+def _split_oversized_chunk(text, start, end, limit, token_limit=_GC_TOKEN_THRESHOLD):
+    """Pilko yli merkki- tai tokenikynnyksen menevä kappale turvallisesta rajasta."""
+    pos = start
+    while pos < end:
+        # Ohita alun tyhjä tila: libvoikko liputtaa esim. '\r\n' tai '  ' alussa code 2 -virheeksi.
+        while pos < end and text[pos] in ' \t\r\n':
+            pos += 1
+        if pos >= end:
+            break
+        max_end = end if end - pos <= limit else pos + limit
+        too_many_tokens = False
+        if max_end - pos >= token_limit:
+            toks = _GC_TOKEN_RE.finditer(text, pos, max_end)
+            tok_count = 0
+            tok_cut = max_end
+            for tm in toks:
+                tok_count += 1
+                if tok_count == token_limit:
+                    tok_cut = tm.start()
+                    too_many_tokens = True
+                    break
+            if too_many_tokens:
+                max_end = tok_cut if tok_cut > pos else min(end, pos + 1)
+        if max_end == end and not too_many_tokens:
+            yield pos, text[pos:end]
+            break
+        cut = max_end
+        sent_end = None
+        for m in _GC_SENT_BREAK_RE.finditer(text, pos + 1, cut + 1):
+            ws = text[m.start() + 1:m.end()]
+            if ws in (' ', '\t', '\n', '\r\n'):
+                if _is_abbrev_before_dot(text, m.start()):
+                    continue
+                sent_end = m
+        if sent_end is not None:
+            yield pos, text[pos:sent_end.start() + 1]
+            pos = sent_end.end()
+            continue
+        nl = text.rfind('\n', pos + 1, cut + 1)
+        if nl > pos:
+            chunk = text[pos:nl].rstrip('\r')
+            if chunk:
+                yield pos, chunk
+            pos = nl + 1
+            continue
+        sp = max(text.rfind(' ', pos + 1, cut + 1),
+                 text.rfind('\t', pos + 1, cut + 1))
+        if sp > pos:
+            yield pos, text[pos:sp]
+            pos = sp + 1
+            continue
+        if cut <= pos:
+            cut = min(end, pos + 1)
+        yield pos, text[pos:cut]
+        pos = cut
+
+
+def _iter_gc_chunks(text, limit=_GC_CHUNK_THRESHOLD, token_limit=_GC_TOKEN_THRESHOLD):
+    """Palauta (offset, chunk) -pareja säilyttäen tarkat Unicode-koodipisteet."""
+    pos = 0
+    tlen = len(text)
+    for m in _GC_BLANK_LINE_RE.finditer(text):
+        if m.start() > pos:
+            yield from _split_oversized_chunk(text, pos, m.start(), limit, token_limit)
+        pos = m.end()
+    if pos < tlen:
+        yield from _split_oversized_chunk(text, pos, tlen, limit, token_limit)
+
+
 def _voikko_gc_suggestions(text):
+    gc = _get_gc()
+    chunks = _iter_gc_chunks(text) if _needs_gc_chunking(text) else ((0, text),)
     out = []
-    for e in _get_gc().check(text):
-        if (e.code == 8 and e.start > 0
-                and text[e.start:e.start + 1].isupper()):
-            continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
-        cat, sev = _GC_KIND.get(e.code, ('grammar', 'info'))
-        out.append(Suggestion(
-            rule='VOIKKO_GC', category=cat, severity=sev,
-            start=e.start, end=e.start + e.length,
-            message=e.message, replacements=e.suggestions))
+    for off, chunk in chunks:
+        for e in gc.check(chunk):
+            start = off + e.start
+            if (e.code == 8 and start > 0
+                    and text[start:start + 1].isupper()):
+                continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
+            if e.code == 2:
+                frag = text[start:start + e.length]
+                if '\n' in frag and not frag.strip(' \t\r\n'):
+                    continue  # kappaleenvaihto (\n\n) ei ole kaksoisvälilyönti
+            cat, sev = _GC_KIND.get(e.code, ('grammar', 'info'))
+            out.append(Suggestion(
+                rule='VOIKKO_GC', category=cat, severity=sev,
+                start=start, end=start + e.length,
+                message=e.message, replacements=e.suggestions))
     return out
 
 _ABBREV = {
@@ -173,8 +288,98 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
     return out
 
 
+_SEV_RANK = {'info': 0, 'style': 1, 'warning': 2, 'error': 3}
+
+
+def _is_valid_span(start, end, text_len):
+    return (
+        isinstance(start, int) and not isinstance(start, bool)
+        and isinstance(end, int) and not isinstance(end, bool)
+        and 0 <= start <= end <= text_len
+    )
+
+
+class _IntervalTracker:
+    """Nopea ei-päällekkäisten välien seuranta bisect-lohkoilla (tukee nollalevyisiä välejä).
+
+    Ylläpitää invarianttia s_0 <= e_0 <= s_1 <= e_1 <= ..., jotta päällekkäisyystesti
+    vastaa täsmälleen ehtoa `any(start < e0 and s0 < end for s0, e0 in chosen)`.
+    """
+    __slots__ = ('_starts', '_ends', '_heads', '_chunk')
+
+    def __init__(self, chunk=256):
+        self._starts = []
+        self._ends = []
+        self._heads = []
+        self._chunk = chunk
+
+    def add_if_disjoint(self, start, end):
+        heads = self._heads
+        if not heads:
+            self._starts.append([start])
+            self._ends.append([end])
+            heads.append(start)
+            return True
+        bi = bisect_left(heads, end) - 1
+        if bi < 0:
+            bi = 0
+        bs = self._starts[bi]
+        be = self._ends[bi]
+        idx = bisect_left(bs, end)
+        if idx > 0:
+            if be[idx - 1] > start:
+                return False
+        elif bi > 0 and self._ends[bi - 1][-1] > start:
+            return False
+        bs.insert(idx, start)
+        be.insert(idx, end)
+        if idx == 0:
+            heads[bi] = start
+        if len(bs) > self._chunk * 2:
+            mid = self._chunk
+            self._starts.insert(bi + 1, bs[mid:])
+            self._ends.insert(bi + 1, be[mid:])
+            heads.insert(bi + 1, bs[mid])
+            del bs[mid:]
+            del be[mid:]
+        return True
+
+
+def _merge_spans(items):
+    """Lajittele ja yhdistä aidosti päällekkäiset alueet O(N log N) bisect-hakua varten.
+
+    Ei yhdistä vieretysten koskevia välejä (a == e) eikä pudota nollalevyisiä välejä,
+    jotta tulos vastaa täsmälleen ehtoa `any(start < e0 and s0 < end for s0, e0 in raw)`.
+    """
+    if not items:
+        return (), ()
+    spans = sorted((s.start, s.end) for s in items if s.start <= s.end)
+    if not spans:
+        return (), ()
+    starts, ends = [spans[0][0]], [spans[0][1]]
+    for a, b in spans[1:]:
+        if a < ends[-1]:
+            if b > ends[-1]:
+                ends[-1] = b
+        elif a == starts[-1] and b == ends[-1]:
+            continue
+        else:
+            starts.append(a)
+            ends.append(b)
+    return tuple(starts), tuple(ends)
+
+
+def _overlaps_any(start, end, merged):
+    starts, ends = merged
+    if not starts:
+        return False
+    idx = bisect_left(starts, end) - 1
+    return idx >= 0 and ends[idx] > start
+
+
 def check_text(text, voikko=None, use_rules=True, use_spelling=True,
-               use_gc=True, neural_backend=None, use_parser=False, style_profile=None):
+               use_gc=True, neural_backend=None, use_parser=False, style_profile=None,
+               ignore_words=None, ignore_rules=None, min_severity=None):
     """Palauttaa listan Suggestion-olioita tekstin merkkisijainneilla.
 
     Säieturvallinen: libvoikko-instanssi ei kestä rinnakkaisuutta
@@ -184,10 +389,148 @@ def check_text(text, voikko=None, use_rules=True, use_spelling=True,
     use_parser: OPT-IN jäsentävä taso (punakyna.parser_tier) - raskas
     malli, vaatii stanza-asennuksen. Oletus pois: konservatiivinen
     baseline ei muutu.
+    ignore_words: valinnainen joukko sanoja, jotka ohitetaan SPELL/SPELL_UNKNOWN-säännöissä.
+    ignore_rules: valinnainen joukko sääntö-id:itä, jotka suodatetaan pois.
+    min_severity: valinnainen kynnys ('error' | 'warning' | 'style' | 'info').
     """
+    if min_severity is not None and min_severity not in _SEV_RANK:
+        raise ValueError(f'tuntematon vakavuustaso: {min_severity!r}')
     with _ENGINE_LOCK:
-        return _check_text_unlocked(text, voikko, use_rules, use_spelling,
-                                    use_gc, neural_backend, use_parser, style_profile)
+        suggs = _check_text_unlocked(text, voikko, use_rules, use_spelling,
+                                     use_gc, neural_backend, use_parser, style_profile)
+    if ignore_words or ignore_rules or min_severity:
+        iw = {w.strip().lower() for w in ignore_words if w and w.strip()} if ignore_words else None
+        ir = set(ignore_rules) if ignore_rules else None
+        rank = _SEV_RANK[min_severity] if min_severity is not None else -1
+        filtered = []
+        for s in suggs:
+            if ir and s.rule in ir:
+                continue
+            if _SEV_RANK.get(s.severity, 0) < rank:
+                continue
+            if iw and s.rule in ('SPELL', 'SPELL_UNKNOWN'):
+                frag = text[s.start:s.end]
+                if frag.lower() in iw:
+                    continue
+            filtered.append(s)
+        return filtered
+    return suggs
+
+
+_HUNK_RE = re.compile(r'^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@')
+
+
+def _norm_diff_lines(text):
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith('\n'):
+        lines[-1] = lines[-1] + '\n'
+        return lines, True
+    return lines, False
+
+
+def apply_fixes(text, suggestions, *, severities=('error', 'warning'),
+                only_single_replacement=True):
+    """Sovella valitut yksiselitteiset korjaukset kopioon tekstistä (ei muuta lähdettä).
+
+    Päällekkäisistä ehdotuksista voittaa korkeampi vakavuustaso ja aiempi sijainti.
+    Palauttaa (korjattu_teksti, sovellettujen_maara, ohitettujen_maara).
+    """
+    allowed = set(severities)
+    text_len = len(text)
+    cands = []
+    skipped = 0
+    for s in suggestions:
+        if s.severity not in allowed or not s.replacements:
+            skipped += 1
+            continue
+        if only_single_replacement and len(s.replacements) != 1:
+            skipped += 1
+            continue
+        if not _is_valid_span(s.start, s.end, text_len):
+            skipped += 1
+            continue
+        cands.append(s)
+    cands.sort(key=lambda s: (-_SEV_RANK.get(s.severity, 0), s.start, s.end))
+    tracker = _IntervalTracker()
+    chosen = []
+    for s in cands:
+        if not tracker.add_if_disjoint(s.start, s.end):
+            skipped += 1
+            continue
+        chosen.append(s)
+    # Linear-time chunk assembly (avoids O(N*L) copying on large documents).
+    chosen.sort(key=lambda s: s.start)
+    parts = []
+    cur = 0
+    for s in chosen:
+        parts.append(text[cur:s.start])
+        parts.append(s.replacements[0])
+        cur = s.end
+    parts.append(text[cur:])
+    return ''.join(parts), len(chosen), skipped
+
+
+def unified_diff_fixes(text, suggestions, filename='teksti', **kwargs):
+    """Palauta unified diff turvallisista korjausehdotuksista."""
+    import difflib
+    fixed, applied, _ = apply_fixes(text, suggestions, **kwargs)
+    if applied == 0 or fixed == text:
+        return ''
+    a_lines, a_no_eol = _norm_diff_lines(text)
+    b_lines, b_no_eol = _norm_diff_lines(fixed)
+    raw = list(difflib.unified_diff(
+        a_lines, b_lines,
+        fromfile=f'a/{filename}',
+        tofile=f'b/{filename}',
+    ))
+    if not a_no_eol and not b_no_eol:
+        return ''.join(raw)
+    no_eol_marker = '\\ No newline at end of file\n'
+    if not raw and a_no_eol != b_no_eol and a_lines:
+        n = len(a_lines)
+        start = max(1, n - 2)
+        out = [f'--- a/{filename}\n', f'+++ b/{filename}\n',
+               f'@@ -{start},{n - start + 1} +{start},{n - start + 1} @@\n']
+        for i in range(start, n):
+            out.append(' ' + a_lines[i - 1])
+        out.append('-' + a_lines[-1])
+        if a_no_eol:
+            out.append(no_eol_marker)
+        out.append('+' + b_lines[-1])
+        if b_no_eol:
+            out.append(no_eol_marker)
+        return ''.join(out)
+    a_len = len(a_lines)
+    b_len = len(b_lines)
+    out = []
+    ai = bi = 0
+    in_hunk = False
+    for line in raw:
+        m = _HUNK_RE.match(line)
+        if m:
+            ai = int(m.group(1))
+            bi = int(m.group(2))
+            in_hunk = True
+            out.append(line)
+            continue
+        out.append(line)
+        if not in_hunk:
+            continue
+        prefix = line[:1]
+        if prefix == ' ':
+            if (a_no_eol and ai == a_len) or (b_no_eol and bi == b_len):
+                out.append(no_eol_marker)
+            ai += 1
+            bi += 1
+        elif prefix == '-':
+            if a_no_eol and ai == a_len:
+                out.append(no_eol_marker)
+            ai += 1
+        elif prefix == '+':
+            if b_no_eol and bi == b_len:
+                out.append(no_eol_marker)
+            bi += 1
+    return ''.join(out)
 
 
 def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
@@ -242,20 +585,22 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
         out += check_typography(text, 0, clock=True)
     if use_parser:
         from .parser_tier import check as parser_check
-        own = [(s.start, s.end) for s in out] if out else ()
+        # Bolt #4: O(N log N) merged-span overlap checks instead of O(N^2) scans.
+        own_merged = _merge_spans(out) if out else ((), ())
         for s in parser_check(text, voikko=voikko):
-            if own and any(s.start < e and s0 < s.end for s0, e in own):
+            if _overlaps_any(s.start, s.end, own_merged):
                 continue  # saantotaso kattaa jo saman kohteen (span-osuma)
             out.append(s)
     if use_gc and text.strip():
-        own_spans = [(s.start, s.end) for s in out] if out else ()
+        own_merged = _merge_spans(out) if out else ((), ())
         for s in _voikko_gc_suggestions(text):
-            if own_spans and any(s.start < e and s0 < s.end for s0, e in own_spans):
+            if _overlaps_any(s.start, s.end, own_merged):
                 continue  # oma saanto kattaa jo saman kohteen (span-osuma)
             out.append(s)
     # Style advice must never hide or replace grammar/spelling diagnostics.
     if style_out:
-        out += [s for s in style_out if not any(s.start < e.end and e.start < s.end for e in out)]
+        own_merged = _merge_spans(out) if out else ((), ())
+        out += [s for s in style_out if not _overlaps_any(s.start, s.end, own_merged)]
     if len(out) > 1:
         out.sort(key=lambda s: (s.start, s.rule))
     return out

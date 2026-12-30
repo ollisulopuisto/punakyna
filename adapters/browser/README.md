@@ -31,4 +31,25 @@ b) Tarkka-Origin CORS + todennettu enrollment HTTP-rajapinnassa:
 Manifestissa path osoittaa native_host.py:hen ja allowed_origins/
 allowed_extensions TÄSMÄLLEEN rekisteröidyn laajennuksen tunnukseen.
 Käyttäjä ei ole vielä hyväksynyt rekisteröintiä: manifestia ei kirjoiteta
-ennen hyväksyntää. Laajennusta itseään ei ole vielä rakennettu.
+ennen hyväksyntää.
+
+## Protokollaviestit (`native_host.py`)
+
+Oletustoiminto (ilman `action`-kenttää tai `"action": "check"`):
+```json
+{"text": "...", "use_rules": true, "use_spelling": true,
+ "style_profile": {"prefer_active": true, "max_sentence_words": 15},
+ "ignore_words": ["Brändisana"], "ignore_rules": ["STYLE_SENTENCE_LENGTH"],
+ "min_severity": "warning", "include_stats": true, "include_fixed": false}
+```
+Palauttaa `{"suggestions": [...]}` tai koko API-vastauksen, kun
+`include_stats` tai `include_fixed` on `true`.
+
+Muut toiminnot:
+- `{"action": "rules"}` → `{"rules": [...]}` (paikallinen `GET /rules`)
+- `{"action": "list_words"}` → `{"words": [...]}` (paikallinen `wordlist.txt`)
+- `{"action": "add_word", "word": "..."}` → `{"added": bool, "word": "..."}`
+- `{"action": "remove_word", "word": "..."}` → `{"removed": bool, "word": "..."}`
+
+Virhetilanteessa vastaus on `{"error": "..."}` ilman tekstikatkelmia tai
+tracebackeja.

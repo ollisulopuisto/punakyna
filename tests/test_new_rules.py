@@ -463,6 +463,51 @@ def test_expanded_rules_imp_num_comp_hyphen_vrt():
     assert not hits('Tämä eroaa (vrt. s. 5).', 'TYPO_ABBR_DOT')
 
 
+def test_date_space_degree_unit_colon():
+    for text, fix in (
+        ('Kokous on 1. 2. 2025.', '1.2.2025'),
+        ('Tänään 30. 12. 2026.', '30.12.2026'),
+        ('Loma alkaa 24. 12.', '24.12.'),
+    ):
+        res = hits(text, 'TYPO_DATE_SPACE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in ('Kokous on 1.2.2025.', 'Loma alkaa 24.12.', 'Katso kohdat 1. 2. ja 3.'):
+        assert not hits(clean, 'TYPO_DATE_SPACE'), clean
+    for text, fix in (
+        ('Lämpötila on 20° C.', '20\xa0°C'),
+        ('Lämpötila on 20 ° C.', '20\xa0°C'),
+        ('Ulkona on 68° F.', '68\xa0°F'),
+    ):
+        res = hits(text, 'TYPO_DEGREE_SPACE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in ('Lämpötila on 20 °C.', 'Kulma on 90°.'):
+        assert not hits(clean, 'TYPO_DEGREE_SPACE'), clean
+    for text, fix in (
+        ('Saat 10 %n alennuksen.', '10\xa0%:n'),
+        ('Hinta on 5 €lla.', '5\xa0€:lla'),
+        ('Nousu on 15 %ssa.', '15\xa0%:ssa'),
+    ):
+        res = hits(text, 'TYPO_UNIT_CASE_COLON')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in ('Saat 10 %:n alennuksen.', 'Hinta on 5 €:lla.', 'Saat 10 % alennuksen.'):
+        assert not hits(clean, 'TYPO_UNIT_CASE_COLON'), clean
+
+
+def test_sanapari_pleonasm_and_seka_etta():
+    assert hits('Hän tuli yhtaikaa kanssani.', 'TYPO_SANAPARI')[0].replacements == ['yhtä aikaa']
+    assert hits('He puhuivat kaikenaikaa.', 'TYPO_SANAPARI')[0].replacements == ['kaiken aikaa']
+    assert not hits('Hän tuli yhtä aikaa kanssani.', 'TYPO_SANAPARI')
+    for text in (
+        'Monet eläimet, kuten esim. kissa, nukkuvat.',
+        'Monet maat, esim. esimerkiksi Suomi.',
+        'Ostin hedelmiä muun muassa mm. omenia.',
+    ):
+        assert len(hits(text, 'STYLE_PLEONASM')) == 1, text
+    assert hits('Sekä kissa että koira on sisällä.', 'SV_AGREEMENT')[0].replacements == ['ovat']
+    assert not hits('Sekä kissa että koira ovat sisällä.', 'SV_AGREEMENT')
+    assert not hits('Sekä kissa että koira on ruokittu.', 'SV_AGREEMENT')
+
+
 def test_double_comp_only_in_the_nominative():
     """Muissa sijoissa "enemmän" on usein oma määränsä: "maksaa enemmän / paremmasta"."""
     for clean in (

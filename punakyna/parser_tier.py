@@ -121,21 +121,28 @@ def check(text, voikko=None):
     for sent in doc.sentences:
         words = sent.words
         by_id = {w.id: w for w in words}
+        # Bolt #4: precompute feats and children once per sentence (avoid O(N^2) scans).
+        feats_by_id = {w.id: _feats(w) for w in words}
+        children_by_id = {}
+        for cw in words:
+            children_by_id.setdefault(cw.head, []).append(cw)
         for w in words:
-            f = _feats(w)
+            f = feats_by_id[w.id]
             if w.deprel and w.deprel.startswith('nsubj'):
                 head = by_id.get(w.head)
                 if head is None or head.upos not in ('VERB', 'AUX'):
                     continue
-                hf = _feats(head)
+                hf = feats_by_id[head.id]
                 if hf.get('Voice') == 'Pass':
                     continue
                 if f.get('Case') == 'Par':
                     continue  # eksistentiaalilauseen partitiivi: yksikkö OK
                 start, end = _span(head)
-                if f.get('Number') == 'Plur' and f.get('Case') == 'Nom' \
-                        and hf.get('Number') == 'Sing' \
-                        and hf.get('Person') not in (None, '0'):
+                is_propn = (w.upos == 'PROPN'
+                            or any(c.upos == 'PROPN' for c in children_by_id.get(w.id, ())))
+                if (not is_propn and f.get('Number') == 'Plur' and f.get('Case') == 'Nom'
+                        and hf.get('Number') == 'Sing'
+                        and hf.get('Person') not in (None, '0')):
                     out.append(Suggestion(
                         rule='PSV_NUMBER', category='grammar', severity='error',
                         start=start, end=end,

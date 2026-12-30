@@ -157,15 +157,69 @@ def _slice_utf16(text, start, end):
     return b[2 * start:2 * end].decode('utf-16-le', 'surrogatepass')
 
 
-def _check(sentence, token, style_profile=None):
-    body = json.dumps({'text': sentence, 'use_rules': True,
-                       'use_spelling': True, 'style_profile': style_profile}).encode('utf-8')
+def _load_ignore_words():
+    """Lue paikallinen käyttäjän sanalista turvallisesti (rajoitettu API-rajaan)."""
+    try:
+        from punakyna.wordlist import load_user_words
+        words = load_user_words()
+    except Exception:
+        return None
+    if not words:
+        return None
+    cleaned = sorted(w for w in (x.strip() for x in words)
+                     if w and len(w) <= 100)
+    return cleaned[:500] or None
+
+
+MAX_RESPONSE = 4 * 1024 * 1024  # 4 MB
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # tunnus ei saa seurata uudelleenohjausta toiseen osoitteeseen
+
+
+_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), _NoRedirect())
+
+
+def _post_check(payload, token):
+    body = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(
         'http://127.0.0.1:%d/check' % _api_port(), data=body,
         headers={'Content-Type': 'application/json',
                  'Authorization': 'Bearer ' + token})
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return json.loads(resp.read().decode('utf-8'))['suggestions']
+    with _OPENER.open(req, timeout=10) as resp:
+        raw = resp.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError('palvelimen vastaus ylittää kokorajan')
+        return json.loads(raw.decode('utf-8'))['suggestions']
+
+
+def _check(sentence, token, style_profile=None, ignore_words=None):
+    payload = {'text': sentence, 'use_rules': True,
+               'use_spelling': True, 'style_profile': style_profile}
+    if ignore_words:
+        payload['ignore_words'] = list(ignore_words)
+    try:
+        return _post_check(payload, token)
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        legacy_payload = dict(payload)
+        changed = False
+        if 'ignore_words' in legacy_payload:
+            legacy_payload.pop('ignore_words')
+            changed = True
+        sp = legacy_payload.get('style_profile')
+        if isinstance(sp, dict) and 'officialese' in sp:
+            sp = dict(sp)
+            sp.pop('officialese', None)
+            legacy_payload['style_profile'] = sp
+            changed = True
+        if not changed:
+            raise
+        return _post_check(legacy_payload, token)
 
 
 class PunakynaProofreader(unohelper.Base, XProofreader, XServiceInfo,
@@ -268,6 +322,7 @@ class PunakynaProofreader(unohelper.Base, XProofreader, XServiceInfo,
         from punakyna.style import excluded_text
         if excluded_text(rText):
             style_profile = None  # quotation can span several sentence callbacks
+        ignore_words = _load_ignore_words()
         mode = self._resolve_mode()
         if mode == 'fail':
             self._dbg_note = 'setup failure: %r' % (self._setup_fail[0],)
@@ -276,17 +331,23 @@ class PunakynaProofreader(unohelper.Base, XProofreader, XServiceInfo,
             return aRes
         if mode == 'local':
             try:
+                check_kwargs = {'use_rules': True, 'use_spelling': True,
+                                'style_profile': style_profile}
+                if ignore_words:
+                    check_kwargs['ignore_words'] = ignore_words
                 suggs = self._suggestions_as_dicts(
-                    self._check_text(sentence, use_rules=True,
-                                     use_spelling=True,
-                                     style_profile=style_profile))
+                    self._check_text(sentence, **check_kwargs))
                 self._setup_fail = None
             except Exception as e:
                 self._dbg_note = 'local engine error: %r' % (e,)
                 return aRes  # moottorivika kesken ajan: hiljainen degradaatio
         else:
             try:
-                suggs = _check(sentence, self._token, style_profile)
+                if ignore_words:
+                    suggs = _check(sentence, self._token, style_profile,
+                                   ignore_words=ignore_words)
+                else:
+                    suggs = _check(sentence, self._token, style_profile)
                 self._setup_fail = None
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403):

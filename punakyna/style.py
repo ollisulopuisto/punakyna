@@ -13,6 +13,7 @@ class StyleProfile:
     narrator: str = 'any'  # any | mina | me
     reader: str = 'any'    # any | sina | te
     max_sentence_words: int = 0  # 0 = off; Kotus/ohjepankki: yli 15 sanaa -> harkitse jakamista
+    officialese: bool = False
 
     @classmethod
     def from_value(cls, value):
@@ -21,7 +22,9 @@ class StyleProfile:
         if isinstance(value, cls):
             value.validate()
             return value
-        if not isinstance(value, dict) or set(value) - {'prefer_active', 'narrator', 'reader', 'max_sentence_words'}:
+        if isinstance(value, str):
+            return cls.preset(value)
+        if not isinstance(value, dict) or set(value) - {'prefer_active', 'narrator', 'reader', 'max_sentence_words', 'officialese'}:
             raise ValueError('invalid style profile')
         p = cls(**value)
         p.validate()
@@ -29,6 +32,7 @@ class StyleProfile:
 
     def validate(self):
         if (type(self.prefer_active) is not bool
+                or type(self.officialese) is not bool
                 or self.narrator not in ('any', 'mina', 'me')
                 or self.reader not in ('any', 'sina', 'te')
                 or type(self.max_sentence_words) is not int
@@ -37,17 +41,22 @@ class StyleProfile:
 
     @property
     def enabled(self):
-        return (self.prefer_active or self.narrator != 'any' or self.reader != 'any'
-                or self.max_sentence_words > 0)
+        return (self.prefer_active or self.officialese or self.narrator != 'any'
+                or self.reader != 'any' or self.max_sentence_words > 0)
 
     @classmethod
     def preset(cls, name):
         """Nimetyt profiilit (docs/grammar-inventory.md). Oletus 'standard' = ei tyylivinkkeja."""
         if name in (None, 'standard'):
             return cls()
+        if name == 'writing':
+            return cls(max_sentence_words=22)
         if name == 'virkakieli':
             # Kielitoimiston ohjepankki: Pitkat virkkeet; Kotus virkakielivinkki
-            return cls(prefer_active=True, max_sentence_words=15)
+            return cls(prefer_active=True, max_sentence_words=15, officialese=True)
+        if name == 'selkokieli':
+            # Selkokeskus: lyhyet virkkeet, aktiivi, konkreettiset verbit
+            return cls(prefer_active=True, max_sentence_words=12, officialese=True)
         raise ValueError('unknown style preset')
 
 
@@ -57,6 +66,33 @@ _QUOTED = re.compile(r'["“”«»`]|(?:^|\n)\s*[>–—]')
 _PERSON_WORDS = {'minä': ('1', 'singular'), 'me': ('1', 'plural'),
                  'sinä': ('2', 'singular'), 'te': ('2', 'plural')}
 _LABELS = {'mina': 'minä', 'me': 'me', 'sina': 'sinä', 'te': 'te'}
+# Hyvän virkakielen ohjeet / substantiivityyli: yleisverbi "suorittaa" + teonnimi -> suora verbi.
+_SUORITTAA_VERB = {
+    'maksu': 'maksaa', 'maksun': 'maksaa', 'tarkastus': 'tarkastaa', 'tarkastuksen': 'tarkastaa',
+    'tarkistus': 'tarkistaa', 'tarkistuksen': 'tarkistaa',
+    'arviointi': 'arvioida', 'arvioinnin': 'arvioida', 'korjaus': 'korjata', 'korjauksen': 'korjata',
+    'hankinta': 'hankkia', 'hankinnan': 'hankkia', 'tutkimus': 'tutkia', 'tutkimuksen': 'tutkia',
+    'vertailu': 'vertailla', 'vertailun': 'vertailla', 'päivitys': 'päivittää', 'päivityksen': 'päivittää',
+    'siirto': 'siirtää', 'siirron': 'siirtää', 'valinta': 'valita', 'valinnan': 'valita',
+    'laskenta': 'laskea', 'laskennan': 'laskea', 'mittaus': 'mitata', 'mittauksen': 'mitata',
+    'valvonta': 'valvoa', 'valvontaa': 'valvoa', 'valvonnan': 'valvoa',
+    'laskutus': 'laskuttaa', 'laskutuksen': 'laskuttaa', 'asennus': 'asentaa', 'asennuksen': 'asentaa',
+    'palautus': 'palauttaa', 'palautuksen': 'palauttaa', 'muutos': 'muuttaa', 'muutoksen': 'muuttaa',
+    'kartoitus': 'kartoittaa', 'kartoituksen': 'kartoittaa', 'selvitys': 'selvittää', 'selvityksen': 'selvittää',
+    'huolto': 'huoltaa', 'huollon': 'huoltaa', 'päätös': 'päättää', 'päätöksen': 'päättää',
+}
+_LIGHT_VERB_NOUN = {
+    ('tehdä', 'päätös'): 'päättää', ('tehdä', 'päätöksen'): 'päättää',
+    ('antaa', 'vastaus'): 'vastata', ('antaa', 'vastauksen'): 'vastata',
+    ('antaa', 'suositus'): 'suositella', ('antaa', 'suosituksen'): 'suositella',
+    ('antaa', 'hyväksyntä'): 'hyväksyä', ('antaa', 'hyväksynnän'): 'hyväksyä',
+}
+_OFFICIALESE_POSTP = {
+    'puitteissa': 'Harkitse ilmauksen "puitteissa" korvaamista selkeämmällä ilmauksella (esim. "aikana", "avulla", "mukaan").',
+    'toimesta': 'Harkitse paperisen "toimesta"-ilmauksen korvaamista aktiivilla (kuka tekee?).',
+}
+# Idiomaattiset virasta/tehtävästä vapauttamisen ilmaukset ("vapautettiin toimesta").
+_IDIOMATIC_TOIMESTA_VERBS = frozenset(('vapauttaa', 'erottaa', 'pidättää', 'irtisanoa'))
 
 
 def excluded_text(text):
@@ -116,4 +152,35 @@ def check_style(sentence, offset, tokens, voikko, cache, profile):
             out.append(Suggestion('STYLE_PERSON', 'style', 'style',
                 offset + tok.start, offset + tok.end,
                 'Tyylivinkki: valittu %s muoto on %s. Tarkista, viittaako tämä ilmaus samaan henkilöön tai ryhmään. Kyse voi olla tarkoituksellisesta näkökulman vaihdosta.' % (role, _LABELS[choice]), []))
+    if profile.officialese:
+        words = [t for t in tokens if t.is_word]
+        for idx, tok in enumerate(words):
+            low = tok.lower
+            if hint := _OFFICIALESE_POSTP.get(low):
+                if low == 'toimesta' and any(
+                    a.get('CLASS') == 'teonsana' and a.get('BASEFORM') in _IDIOMATIC_TOIMESTA_VERBS
+                    for pw in words[max(0, idx - 3):idx]
+                    for a in _analyze(voikko, pw.text, cache)
+                ):
+                    continue
+                out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
+                    offset + tok.start, offset + tok.end,
+                    f'Tyylivinkki: {hint}', []))
+            elif idx + 1 < len(words):
+                nlow = words[idx + 1].lower
+                direct = _SUORITTAA_VERB.get(nlow)
+                an = _analyze(voikko, tok.text, cache) if (direct or nlow in ('päätös', 'päätöksen', 'vastaus', 'vastauksen', 'suositus', 'suosituksen', 'hyväksyntä', 'hyväksynnän')) else ()
+                if direct and any(a.get('CLASS') == 'teonsana' and a.get('BASEFORM') == 'suorittaa' for a in an):
+                    nxt = words[idx + 1]
+                    out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
+                        offset + tok.start, offset + nxt.end,
+                        f'Tyylivinkki: substantiivityylin "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä (perusmuoto: "{direct}").', []))
+                elif an:
+                    for a in an:
+                        if a.get('CLASS') == 'teonsana' and (lv := _LIGHT_VERB_NOUN.get((a.get('BASEFORM'), nlow))):
+                            nxt = words[idx + 1]
+                            out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',
+                                offset + tok.start, offset + nxt.end,
+                                f'Tyylivinkki: ilmauksen "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä (perusmuoto: "{lv}").', []))
+                            break
     return out

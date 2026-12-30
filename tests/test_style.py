@@ -57,6 +57,14 @@ def test_invalid_profile_rejected():
             StyleProfile.from_value(value)
 
 
+def test_from_value_accepts_string_presets_and_rejects_invalid():
+    for name in ('standard', 'writing', 'virkakieli', 'selkokieli'):
+        assert StyleProfile.from_value(name) == StyleProfile.preset(name)
+    for bad in ('bogus', 'he', '', 'officialese'):
+        with pytest.raises(ValueError, match='unknown style preset'):
+            StyleProfile.from_value(bad)
+
+
 def test_settings_roundtrip_and_corruption(monkeypatch, tmp_path):
     from punakyna.style_settings import load_profile, save_profile, settings_path
     monkeypatch.setenv('PUNAKYNA_CONFIG', str(tmp_path))
@@ -125,10 +133,11 @@ def test_cli_style_server_defaults(monkeypatch):
     monkeypatch.setattr(api, 'serve', lambda **kw: captured.update(kw))
     main(['--serve', '--prefer-active', '--narrator', 'me'])
     assert captured['style_profile'] == {'prefer_active': True, 'narrator': 'me', 'reader': 'any',
-                                         'max_sentence_words': 0}
+                                         'max_sentence_words': 0, 'officialese': False}
     main(['--serve', '--profile', 'virkakieli'])
     assert captured['style_profile'] == {'prefer_active': True, 'narrator': 'any',
-                                         'reader': 'any', 'max_sentence_words': 15}
+                                         'reader': 'any', 'max_sentence_words': 15,
+                                         'officialese': True}
 
 
 def test_sentence_length_hint_is_opt_in_and_cited():

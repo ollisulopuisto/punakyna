@@ -128,6 +128,12 @@ def test_negation_conditional_connegative_not_flagged():
     assert 'NEG_CONNEGATIVE' not in rules_for('En haluaisi tulla.')
 
 
+def test_negation_genitive_adjective_homograph_not_flagged():
+    # "aidon" analysoituu myös verbiksi "aitoa" (yks. 1. p.), ei saa liputtua.
+    assert 'NEG_CONNEGATIVE' not in rules_for('Tämä ei ole aidon puhujan validoima.')
+    assert 'NEG_CONNEGATIVE' not in rules_for('Automaattinen auditointi, ei aidon puhujan validoima kultastandardi.')
+
+
 def test_necessiivirakenne_ei_osu():
     # VISK §1581: vakiosuomen rakenne, ei kongruenssivirhe
     assert 'SV_AGREEMENT' not in rules_for("Turvavyöt on pidettävä kiinnitettyinä koko lennon ajan.")

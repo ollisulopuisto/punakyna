@@ -27,12 +27,43 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .pipeline import check_text, suggestions_as_dicts
+from .pipeline import apply_fixes, check_text, suggestions_as_dicts
+from .stats import text_stats
 from .tokenfile import (TOKEN_PATH, TokenError as TokenError,
                         load_all_tokens, load_or_create_token)
 
 MAX_BODY = 1024 * 1024  # 1 MB
 MAX_TEXT = 200_000      # merkkiä
+MAX_IGNORE_WORDS = 500
+MAX_IGNORE_RULES = 200
+MAX_JSON_DEPTH = 32
+_VALID_SEVS = frozenset(('error', 'warning', 'style', 'info'))
+
+
+def _exceeds_json_depth(raw: bytes, limit: int = MAX_JSON_DEPTH) -> bool:
+    """True if JSON container nesting exceeds limit (ignores brackets inside strings)."""
+    if raw.count(b'[') + raw.count(b'{') <= limit:
+        return False
+    depth = 0
+    in_str = False
+    esc = False
+    for b in raw:
+        if in_str:
+            if esc:
+                esc = False
+            elif b == 0x5C:  # backslash
+                esc = True
+            elif b == 0x22:  # quote
+                in_str = False
+        elif b == 0x22:
+            in_str = True
+        elif b in (0x7B, 0x5B):  # { [
+            depth += 1
+            if depth > limit:
+                return True
+        elif b in (0x7D, 0x5D) and depth > 0:  # } ]
+            depth -= 1
+    return False
 READ_TIMEOUT = 30       # s, rungon luvun aikakatkaisu
 DEFAULT_MAX_WORKERS = 4  # samanaikaiset tarkistukset; ylimääräiset jonottavat
 MAX_CONNECTIONS = 32     # aktiiviset yhteydet; ylimeneville 503 + sulku
@@ -129,6 +160,8 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
             pass  # tekstisisältöä ei logata
 
         def _send(self, code, payload, close=False):
+            if close:
+                self.close_connection = True
             body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
             self.send_response(code)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -145,7 +178,8 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                 self.wfile.write(body)
 
         def _reject(self):
-            self._send(404, {'error': 'tuntematon polku'})
+            self._drain_available()
+            self._send(404, {'error': 'tuntematon polku'}, close=True)
 
         def _drain_available(self, cap=MAX_BODY):
             """Lue saapunut runkopuskuri blokkaamatta (estää RST:n, kun
@@ -173,60 +207,103 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
             return None
 
         def do_OPTIONS(self):
-            self._send(404, {'error': 'tuntematon polku'})  # ei preflight-tukea
+            self._drain_available()
+            self._send(404, {'error': 'tuntematon polku'}, close=True)  # ei preflight-tukea
 
         def do_GET(self):
             guard = self._common_guards()
             if guard:
-                return self._send(*guard)
+                self._drain_available()
+                return self._send(*guard, close=True)
             if self.path == '/health':
                 self._send(200, {'status': 'ok', 'service': 'punakyna'})
+            elif self.path == '/rules':
+                from .registry import REGISTRY
+                self._send(200, {'rules': [
+                    {'id': r.id, 'category': r.category, 'layer': r.layer,
+                     'severity': r.severity, 'default_on': r.default_on,
+                     'source_status': r.source_status, 'sources': list(r.sources),
+                     'summary': r.summary}
+                    for r in REGISTRY
+                ]})
             elif self.path == '/check':
-                self._send(405, {'error': 'käytä POST /check'})
+                self._drain_available()
+                self._send(405, {'error': 'käytä POST /check'}, close=True)
             else:
                 self._reject()
 
         do_PUT = do_DELETE = do_PATCH = _reject
 
         def do_POST(self):
-            if self.path != '/check':
-                return self._reject()
             guard = self._common_guards()
             if guard:
-                return self._send(*guard)
+                self._drain_available()
+                return self._send(*guard, close=True)
+            if self.path != '/check':
+                return self._reject()
             valid = current_tokens()
             if valid is not None:
-                auth = self.headers.get('Authorization', '')
-                if not any(hmac.compare_digest(auth, f'Bearer {t}')
+                auth_bytes = self.headers.get('Authorization', '').encode('utf-8')
+                if not any(hmac.compare_digest(auth_bytes, f'Bearer {t}'.encode('utf-8'))
                            for t in valid):
-                    return self._send(401, {'error': 'tunnus puuttuu tai on virheellinen'})
+                    self._drain_available()
+                    return self._send(401, {'error': 'tunnus puuttuu tai on virheellinen'}, close=True)
             ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
             if ctype != 'application/json':
                 # Torjuu selaimen cross-origin "simple requestit"
                 # (text/plain, application/x-www-form-urlencoded).
-                return self._send(415, {'error': 'vaaditaan Content-Type: application/json'})
+                self._drain_available()
+                return self._send(415, {'error': 'vaaditaan Content-Type: application/json'}, close=True)
+            if self.headers.get('Transfer-Encoding'):
+                self._drain_available()
+                return self._send(411, {'error': 'Transfer-Encoding ei tuettu'}, close=True)
             raw_length = self.headers.get('Content-Length')
             if raw_length is None:
-                return self._send(411, {'error': 'Content-Length puuttuu'})
+                self._drain_available()
+                return self._send(411, {'error': 'Content-Length puuttuu'}, close=True)
             try:
                 length = int(raw_length)
             except ValueError:
                 self._drain_available()
                 self.close_connection = True
                 return self._send(400, {'error': 'virheellinen Content-Length'}, close=True)
-            if length < 0 or length > MAX_BODY:
+            if length < 0:
                 self._drain_available()
                 self.close_connection = True
-                return self._send(413, {'error': 'liian suuri pyyntö'})
+                return self._send(400, {'error': 'virheellinen Content-Length'}, close=True)
+            if length > MAX_BODY:
+                self._drain_available()
+                self.close_connection = True
+                return self._send(413, {'error': 'liian suuri pyyntö'}, close=True)
+            raw_body = self.rfile.read(length) or b'{}'
+            if _exceeds_json_depth(raw_body):
+                return self._send(400, {'error': 'liian syvä JSON'}, close=True)
             try:
-                payload = json.loads(self.rfile.read(length) or b'{}')
+                payload = json.loads(raw_body)
                 text = payload['text']
                 if not isinstance(text, str):
                     raise TypeError
+            except RecursionError:
+                return self._send(400, {'error': 'liian syvä JSON'}, close=True)
             except (ValueError, TypeError, KeyError):
                 return self._send(400, {'error': 'odotettiin JSON: {"text": "..."}'})
             if len(text) > max_text:
-                return self._send(413, {'error': f'teksti yli {max_text} merkkiä'})
+                return self._send(413, {'error': f'teksti yli {max_text} merkkiä'}, close=True)
+            ignore_words = payload.get('ignore_words')
+            if ignore_words is not None:
+                if (not isinstance(ignore_words, list)
+                        or len(ignore_words) > MAX_IGNORE_WORDS
+                        or not all(isinstance(w, str) and len(w) <= 100 for w in ignore_words)):
+                    return self._send(400, {'error': 'virheellinen ignore_words'})
+            ignore_rules = payload.get('ignore_rules')
+            if ignore_rules is not None:
+                if (not isinstance(ignore_rules, list)
+                        or len(ignore_rules) > MAX_IGNORE_RULES
+                        or not all(isinstance(r, str) and len(r) <= 100 for r in ignore_rules)):
+                    return self._send(400, {'error': 'virheellinen ignore_rules'})
+            min_severity = payload.get('min_severity')
+            if min_severity is not None and (not isinstance(min_severity, str) or min_severity not in _VALID_SEVS):
+                return self._send(400, {'error': 'virheellinen min_severity'})
             with engine_sem:  # rajaa samanaikaiset tarkistukset
                 try:
                     suggs = check_text(
@@ -235,6 +312,9 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                         use_spelling=payload.get('use_spelling', check_kwargs.get('use_spelling', True)),
                         use_parser=payload.get('use_parser', check_kwargs.get('use_parser', False)),
                         style_profile=payload.get('style_profile', check_kwargs.get('style_profile')),
+                        ignore_words=ignore_words,
+                        ignore_rules=ignore_rules,
+                        min_severity=min_severity,
                     )
                 except (RuntimeError, ValueError) as e:
                     # esim. parser-taso pyydetty mutta stanza puuttuu
@@ -244,7 +324,15 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                     # siisti JSON-virhe, ei tracebackia lokiin per pyyntö
                     return self._send(500, {'error': 'tarkistus epäonnistui: '
                                             f'{type(e).__name__}'})
-            self._send(200, {'suggestions': suggestions_as_dicts(suggs)})
+            body = {'suggestions': suggestions_as_dicts(suggs)}
+            if payload.get('include_stats'):
+                body['stats'] = text_stats(text, suggs)
+            if payload.get('include_fixed'):
+                fixed, applied, skipped = apply_fixes(text, suggs)
+                body['fixed'] = fixed
+                body['applied'] = applied
+                body['skipped'] = skipped
+            self._send(200, body)
 
     class BoundedServer(ThreadingHTTPServer):
         daemon_threads = True

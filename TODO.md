@@ -1,5 +1,109 @@
 # TODO
 
+## 2026-12-30 (wave 4): erä 6 (76 sääntöä), Bolt #6, CLI `--context`/`--max-issues` & string-profiilit
+
+- Tehty 4 rinnakkaisen aliohjelma-agentin + integraation avulla (työpuussa `feat/batch-66-rules` päällä):
+  - Erä 6 (`tests/test_batch6_rules.py`, **76 sääntöä: 72 `verified`, 0 `chapter`, 4 `engine`**): uudet `STYLE_PERCENT_UNIT` ja `TYPO_UNIT_NO_DOT`; laajennukset `PERFECT_PASSIVE_PARTICIPLE` (38 → **60** verbiä), `TYPO_NUM_HYPHEN` (29 → **60** vartaloa), `TYPO_SANAPARI` (52 → **62** paria), `SV_NUMBER_NONOLLA` (`sekä...että` + ei-`olla`-yksikköverbi), `TYPO_CURRENCY_ORDER` (`£`), `TYPO_DEGREE_SPACE` (kulma-aste `90 °`). Päivitetty `tests/test_rule_accuracy_matrix.py`.
+  - **⚡ Bolt #6 (`punakyna/markdown_mask.py`):** `_RE_BARE_URL` ankkuroitu `_RE_BARE_URL_GATE.finditer()`-osumille + `_RE_FOOTNOTE_DEF`-portti tiukennettu: jokainen repokansion Markdown **1,80×–5,67× nopeampi** (`README.md` −54,9 %, `TODO.md` −61,0 %), 100 % pariteetti (`tests/test_mask_perf.py`).
+  - `punakyna/cli.py`: `--context` (Unicode/tab/emoji/CRLF-tarkka `^^^`-alleviivaus) ja `--max-issues N` (`--fail-on` tarkistaa silti kaikki havainnot; `tests/test_cli_ux.py`).
+  - `punakyna/style.py`: `StyleProfile.from_value()` hyväksyy merkkijonoprofiilit (`"standard"`, `"writing"`, `"virkakieli"`, `"selkokieli"`).
+- Seuraavaksi: aja socket-testit, tee haara/commit/PR sandboxin ulkopuolella (ei avoimia PR:iä tällä hetkellä) ja aja fi.wikipedia-sweep uusille säännöille.
+
+## 2026-12-30 (wave 3): `libvoikko`-pituusrajan korjaus, erä 5 (74 sääntöä), API-bugikorjaukset & opas
+
+- Tehty 4 rinnakkaisen aliohjelma-agentin + integraation avulla (työpuussa `feat/batch-66-rules` päällä):
+  - `punakyna/pipeline.py`: korjattu `libvoikko 4.3.3`:n 500-tokenin ja 200-virkkeen hiljainen leikkaus (`_GC_CHUNK_THRESHOLD = 4000`, tarkat koodipistesijainnit; `README.md`: `0 → 40` osumaa; `tests/test_voikko_gc_longdoc.py`).
+  - Erä 5 (`tests/test_batch5_rules.py`, **74 sääntöä: 70 `verified`, 0 `chapter`, 4 `engine`**): `TYPO_PERCENT_COMPOUND`, `STYLE_ABBR_KTS`, `POSTP_PRON_CASE` (13 → **39** postpositiota, 234 muotoa Voikko-todennettu), `NUM_NOUN_CASE` (`puolitoista`, VISK §781), `TYPO_ABBR_NO_DOT` (`psta`, `tri`), `TYPO_SANAPARI` (+3).
+  - `tests/test_api_logic.py` (74 testiä ilman TCP-socketia) + `punakyna/api.py`: korjattu `min_severity` unhashable-`TypeError` (→ `400`), negatiivinen `Content-Length` (→ `400` + `close=True`), `413` `close=True` ja `_common_guards()` ennen polkutarkistusta `do_POST`:ssa.
+  - `docs/cli-and-api.md`: kattava suomenkielinen CLI/API/sovitinopas (35/35 lippua todennettu `--help`:llä).
+- Seuraavaksi: aja socket-testit (`test_api*.py`, `test_client.py`, `test_serve_*.py`, `test_wire_offsets.py`, `test_native_host.py`), tee haara/commit/PR sandboxin ulkopuolella ja aja fi.wikipedia-sweep uusille säännöille.
+
+## 2026-12-30 (wave 2): Bolt #5 (`VoikkoGC` UCS-4), Markdown-maskaus & 72 säännön matriisi
+
+- Tehty 3 rinnakkaisen aliohjelma-agentin + integraation avulla (työpuussa `feat/batch-66-rules` päällä):
+  - **⚡ Bolt #5 (`punakyna/voikko_gc.py`):** `voikkoNextGrammarErrorUcs4` (automaattisella `Cstr`-varapolulla): lämmin 13 KB uniikki teksti **−91,9 % (12,4×)** puhdas / **−91,7 % (12,1×)** virheellinen; kylmä virheellinen **−35,7 % (1,55×)**; 100 % pariteetti (`tests/test_voikko_gc_perf.py`). Hylätty naivi `\n\n`-jako (rikkoi libvoikon 1-paikkaisen kappalevälimuistin).
+  - `punakyna/markdown_mask.py`: peittää alaviitteet (`[^id]`), taulukoiden erotinrivit ja skeemattomat URL:t tarkat sijainnit säilyttäen (`docs/` + `eval/RESULTS.md`: **−145** väärää osumaa).
+  - `tests/test_rule_accuracy_matrix.py`: kattaa kaikki **58/58** oletussääntöä + **4/4** opt-in tyylisääntöä (`64 passed`).
+  - Korjattu kaksi puuttuvaa ääkköstä virheilmoituksissa (`"-päätteinen"`, `"edellä ei käytetä"`).
+- Seuraavaksi: aja socket-testit, tee haara/commit/PR sandboxin ulkopuolella; tutki erillisenä asiana libvoikko 4.3.3:n yhden kappaleen pituusrajaa (`README.md[:5396]`).
+
+## 2026-12-30 (subagenttikierros): selainsovitin, LibreOffice, stats/raportti, 7 FP-korjausta & Bolt #4
+
+- Tehty 4 rinnakkaisen aliohjelma-agentin + integraation avulla (työpuussa `feat/batch-66-rules` päällä):
+  - `adapters/browser/`: `handle_message()`, täysi `/check`-parametrien välitys, `rules`/sanalistatoiminnot, XSS-turvallinen yhteenvetopaneeli (`tests/test_browser_adapter.py`).
+  - `adapters/libreoffice/xproofreader/`: `wordlist.py` mukaan `.oxt`:hen, profiilivalikko (`standard`/`writing`/`virkakieli`/`selkokieli`) + `officialese` + `max_sentence_words`, `ignore_words` HTTP 400 -varapolulla (`tests/test_lo_features.py`).
+  - `punakyna/stats.py` + `punakyna/report.py`: suomenkielinen O(n)-virkkeidenjako (lyhenteet, päiväykset, kellonajat, desimaalit), sanaston monipuolisuus (`unique_words`, `type_token_ratio`), hyppylinkit `#pk-issue-N`, tasosuodattimet ja `@media print` (`tests/test_stats_report_edge.py`).
+  - 7 koiraruokinta-FP-korjausta + `min_severity`-validointi ennen Voikkoa + `PROPN`-suoja `PSV_NUMBER`:iin (`tests/test_dogfood_regressions.py`).
+  - **⚡ Bolt #4:** O(N log N) `_merge_spans()`/`_overlaps_any()` (`54,008 ms → 0,681 ms`, **−98,7 %, 79,3× nopeampi**); `parser_tier.py` `feats_by_id`/`children_by_id`.
+- Seuraavaksi: aja socket-testit, tee haara/commit/PR sandboxin ulkopuolella ja arvioi `voikko_gc.py` kappalekohtaista tarkistusta (`skip`-silmukan O(K²)-riski).
+
+## 2026-12-30 (jatko): API, sanalista, Markdown-maskaus, HTML-raportti & Bolt #3
+
+- Tehty (työpuussa `feat/batch-66-rules` päällä):
+  - `punakyna/api.py` + `punakyna/client.py`: `GET /rules`, `client.rules()`,
+    sekä validoidut `ignore_words`, `ignore_rules`, `min_severity`,
+    `include_stats` ja `include_fixed` `POST /check`:ssä.
+  - `punakyna/wordlist.py` + `punakyna/cli.py`: pysyvä oma sanalista
+    (`--add-word`, `--remove-word`, `--list-words`, `--no-user-wordlist`) ja
+    `--rules`.
+  - `punakyna/markdown_mask.py` + `punakyna/report.py`: automaattinen
+    Markdown-maskaus `.md`/`.markdown`-tiedostoille (tarkat sijainnit säilyvät)
+    sekä XSS-turvallinen offline-HTML-raportti (`--html`).
+  - `STYLE_OFFICIALESE` (+lisää `suorittaa` + kevyet verbit),
+    `TYPO_RANGE_HYPHEN` (`1995 – 2003` → `1995–2003`), `TYPO_SANAPARI`
+    (+6 varmennettua paria), `apply_fixes()` lineaariseksi.
+    - Korjattu `NEG_CONNEGATIVE`-FP (`"ei aidon puhujan validoima"`): `"aidon"`
+      analysoituu myös verbiksi `"aitoa"`, ohitetaan nyt ei-nominatiivi/
+      ei-partisiippi-homografit.
+  - Dogfooding-korjaukset `README.md` + `docs/style-advice.md` (**295 → 99
+    havaintoa, −66,4 %**): `\n\n`-kappaleenvaihdon suodatus `VOIKKO_GC`
+    koodi 2:sta, `filter_masked_suggestions()` maskatun koodin reunoille,
+    suomen sijapäätteet pois `TYPO_COLON_SPACE`:sta (`ctypes:llä`), sekä
+    `BrokenPipeError`-käsittely CLI:hin.
+  - **⚡ Bolt #3:** `_RE_DATE_SPACE_GATE` (`49,674 ms → 3,892 ms`, **−92,2 %**).
+  - 314 ei-verkkotestiä läpi (18 ohitettu), ruff F,E9 puhdas.
+- Seuraavaksi: aja socket-testit ja commit/PR sandboxin ulkopuolella; kytke
+  uudet `/check`- ja `/rules`-parametrit selaimen, LibreOfficen ja macOS-apin
+  käyttöliittymiin.
+
+## 2026-12-30: muokkaustyökalut + tilastot + selkokieli + 3 uutta sääntöä (72 sääntöä)
+
+- Tehty (työpuussa `feat/batch-66-rules` päällä):
+  - `punakyna/pipeline.py`: `apply_fixes()`, `unified_diff_fixes()` sekä
+    `ignore_words`/`ignore_rules`/`min_severity`-suodatus `check_text()`:ssä.
+  - `punakyna/stats.py`: suomenkieliset luettavuus- ja diagnostiikkatilastot
+    (`text_stats()`, `format_stats()`, ml. `>12`-merkkisten sanojen osuus).
+  - `punakyna/style.py`: `writing`- ja `selkokieli`-profiilit sekä opt-in
+    `STYLE_OFFICIALESE` (`suorittaa` + teonnimi → suora verbi, `puitteissa`,
+    `toimesta`).
+  - `punakyna/cli.py`: `--diff`, `--apply`, `--stats`, `--min-severity`,
+    `--ignore-rules`, `--ignore-words`, `--wordlist`, `--officialese`,
+    `--profile {standard,writing,virkakieli,selkokieli}`.
+  - `punakyna/rules.py`: `TYPO_ELLIPSIS_DOTS` (`....` → `…`) ja
+    `TYPO_COLON_SPACE` (`esimerkki:tämä` → `esimerkki: tämä`).
+  - Rekisteri, kattavuuskartta ja README synkronoitu (**72 sääntöä: 68 verified,
+    0 chapter, 4 engine**).
+- Seuraavaksi: kytke `apply_fixes`/`text_stats`/`ignore_words` HTTP-API:in ja
+  sovittimiin (macOS-app, selain, LibreOffice), tee commit/PR sandboxin
+  ulkopuolella.
+
+## 2026-12-30: Bolt #1 + 3 uutta sääntöä + 3 laajennusta (69 sääntöä, 65/65 verified)
+
+- Tehty (työpuussa `feat/verify-all-sources-and-more-rules` päällä):
+  - **⚡ Bolt #1 (`punakyna/rules.py`):** Koko tekstin lookbehind-regexit
+    `_check_fulltext_typo()`:ssa portitettiin C-tason osamerkkijonotarkistuksilla:
+    `_check_fulltext_typo` `1,203 ms → 0,765 ms` (**−36,4 %**), lämmin
+    `check_text` `7,727 ms → 6,911 ms` (**−10,6 %**). Kirjattu `.jules/bolt.md`.
+  - Uudet säännöt (`verified`): `TYPO_DATE_SPACE`, `TYPO_DEGREE_SPACE`,
+    `TYPO_UNIT_CASE_COLON`.
+  - Laajennukset: `TYPO_SANAPARI` (`yhtaikaa`, `kaikenaikaa`), `STYLE_PLEONASM`
+    (`kuten esim.`, `esim. esimerkiksi`, `muun muassa mm.`), `SV_AGREEMENT`
+    (`sekä X että Y on` → `ovat`, ohittaa passiivin perfektin).
+  - Rekisteri, kattavuuskartta ja README synkronoitu (**69 sääntöä: 65 verified,
+    0 chapter, 4 engine**).
+- Seuraavaksi: Bolt #2 (`_r_attr_agreement` / `_r_comma_indirect_q` O(1)-portit)
+  sekä uudet säännöt.
+
 ## 2026-12-29: 5 uutta sääntöä + 6 laajennusta (66 sääntöä, 62/62 verified)
 
 - Tehty (`feat/batch-66-rules`, haarautettu `main` / `a3702be`):
