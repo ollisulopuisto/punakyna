@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import textwrap
 
+import pytest
+
 from punakyna.pipeline import Suggestion
 from punakyna.report import render_html_report
 
@@ -442,11 +444,186 @@ def test_workbench_js_syntax_and_interactive_behavior():
             keydown('j');
             assert.strictEqual(issueEls[1].classList.contains('is-focused'), true);
 
+            // Fokusoidulla painikkeella tai linkilla j/k/a/i eivat laukea
+            filterAll.click();
+            assert.strictEqual(issueEls[1].classList.contains('is-focused'), true);
+            const focusedBtn = makeEl('button', {{ 'data-action': 'ignore', 'data-issue-id': '3' }});
+            keydown('j', focusedBtn);
+            assert.strictEqual(issueEls[2].classList.contains('is-focused'), false);
+            assert.strictEqual(issueEls[1].classList.contains('is-focused'), true);
+            const counterBefore = counter.textContent;
+            keydown('a', focusedBtn);
+            assert.strictEqual(counter.textContent, counterBefore);
+            keydown('i', focusedBtn);
+            assert.strictEqual(counter.textContent, counterBefore);
+            const focusedLink = makeEl('a', {{ href: '#pk-issue-1' }});
+            keydown('k', focusedLink);
+            assert.strictEqual(issueEls[1].classList.contains('is-focused'), true);
+
             console.log('OK');
           }});
         }});
         """
     )
+
+    run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
+    assert run.returncode == 0, f'Workbench JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
+    assert run.stdout.strip() == 'OK'
+
+_DOM_MOCK_HELPERS = """
+function makeClassList(initial = []) {
+  const s = new Set(initial.filter(Boolean));
+  return {
+    add: (...xs) => xs.forEach((x) => s.add(x)),
+    remove: (...xs) => xs.forEach((x) => s.delete(x)),
+    contains: (x) => s.has(x),
+    toggle: (x, force) => {
+      if (force === undefined) {
+        if (s.has(x)) { s.delete(x); return false; }
+        s.add(x); return true;
+      }
+      if (force) s.add(x); else s.delete(x);
+      return Boolean(force);
+    },
+  };
+}
+
+function makeEl(tag, attrs = {}, classes = []) {
+  const listeners = {};
+  const map = { ...attrs };
+  const el = {
+    tagName: tag.toUpperCase(),
+    attrs: map,
+    classList: makeClassList(classes),
+    textContent: '',
+    value: attrs.value || '0',
+    disabled: false,
+    hidden: false,
+    focused: false,
+    style: {},
+    isContentEditable: false,
+    children: [],
+    getAttribute: (k) => (k in map ? map[k] : null),
+    setAttribute: (k, v) => { map[k] = String(v); },
+    removeAttribute: (k) => { delete map[k]; },
+    addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+    dispatch: (ev, evtObj = {}) => {
+      const e = {
+        target: el,
+        preventDefault() { this.defaultPrevented = true; },
+        ...evtObj,
+      };
+      (listeners[ev] || []).forEach((fn) => fn(e));
+      return e;
+    },
+    click() { if (!this.disabled) this.dispatch('click'); },
+    focus() { this.focused = true; },
+    scrollIntoView() {},
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { this.children = this.children.filter((x) => x !== c); },
+    select() {},
+    closest(sel) {
+      if (sel === '[contenteditable="true"]' && this.isContentEditable) return this;
+      return null;
+    },
+  };
+  return el;
+}
+"""
+
+
+def test_workbench_clear_all_reachable_when_every_span_is_invalid():
+    """Tyhjenna ei saa jumittua, vaikka payloadissa ei ole yhtaan kelvollista ehdotusta."""
+    text = 'Teksti ilman kelvollisia jaksoja.'
+    suggs = [Suggestion('R_BAD', 'typo', 'error', -1, 5, 'virheellinen jaksotus', ['x'])]
+    html_out = render_html_report(text, suggs, title='Jaksotus')
+    raw_json, data = _extract_json_payload(html_out)
+
+    # Ei hyvaksyttavia ehdotuksia, mutta rivi ja Ohita-painike nakyy silti
+    assert data['suggestions'] == []
+    assert 'id="pk-issue-1"' not in html_out
+    assert 'data-issue-id="1"' in html_out
+
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node puuttuu')
+
+    harness = (
+        textwrap.dedent(
+            """
+        const assert = require('assert');
+        const RAW_JSON = __RAW_JSON__;
+
+        """
+        )
+        + _DOM_MOCK_HELPERS
+        + textwrap.dedent(
+            """
+        const pkData = makeEl('script', { id: 'pk-data', type: 'application/json' });
+        pkData.textContent = RAW_JSON;
+        const counter = makeEl('span', { id: 'pk-counter' });
+        const status = makeEl('span', { id: 'pk-status' });
+        const acceptAllBtn = makeEl('button', { id: 'pk-accept-all' });
+        const clearAllBtn = makeEl('button', { id: 'pk-clear-all' });
+        const copyBtn = makeEl('button', { id: 'pk-copy-fixed' });
+        const downloadBtn = makeEl('button', { id: 'pk-download-txt' });
+        const docOriginal = makeEl('div', { id: 'pk-doc-original' }, ['doc']);
+        const docFixed = makeEl('div', { id: 'pk-doc-fixed' }, ['doc', 'doc-fixed']);
+        const filterAll = makeEl('button', { 'data-sev': 'all', 'aria-pressed': 'true' }, ['filter-btn', 'active']);
+        const issue1 = makeEl('div', { 'data-sev': 'error', 'data-issue-id': '1' }, ['issue', 'sev-error']);
+        const ignoreBtn1 = makeEl('button', { 'data-action': 'ignore', 'data-issue-id': '1', 'aria-pressed': 'false' }, ['wb-btn', 'wb-ignore']);
+        const byId = {
+          'pk-data': pkData,
+          'pk-counter': counter,
+          'pk-status': status,
+          'pk-accept-all': acceptAllBtn,
+          'pk-clear-all': clearAllBtn,
+          'pk-copy-fixed': copyBtn,
+          'pk-download-txt': downloadBtn,
+          'pk-doc-original': docOriginal,
+          'pk-doc-fixed': docFixed,
+        };
+        const docListeners = {};
+        global.document = {
+          activeElement: makeEl('body'),
+          body: makeEl('body'),
+          getElementById: (id) => byId[id] || null,
+          createElement: (tag) => makeEl(tag),
+          addEventListener: (ev, fn) => { (docListeners[ev] ||= []).push(fn); },
+          querySelectorAll: (sel) => {
+            if (sel === '.filter-btn') return [filterAll];
+            if (sel === '.issue') return [issue1];
+            if (sel === '.wb-ignore') return [ignoreBtn1];
+            return [];
+          },
+        };
+
+        """
+        )
+        + _extract_js(html_out)
+        + textwrap.dedent(
+            """
+
+        // Alussa ei ole mitaan tyhjennettavaa
+        assert.strictEqual(counter.textContent, 'Hyväksytty 0 / 0 · Ohitettu 0');
+        assert.strictEqual(clearAllBtn.disabled, true);
+        assert.strictEqual(acceptAllBtn.disabled, true);
+
+        // Ohita toimii myos rivilla, jolla ei ole kelvollista jaksotusta
+        ignoreBtn1.click();
+        assert.strictEqual(counter.textContent, 'Hyväksytty 0 / 0 · Ohitettu 1');
+        assert.strictEqual(issue1.classList.contains('is-ignored'), true);
+        assert.strictEqual(clearAllBtn.disabled, false);
+
+        // ...ja Tyhjenna nollaa sen
+        clearAllBtn.click();
+        assert.strictEqual(counter.textContent, 'Hyväksytty 0 / 0 · Ohitettu 0');
+        assert.strictEqual(issue1.classList.contains('is-ignored'), false);
+        assert.strictEqual(clearAllBtn.disabled, true);
+        console.log('OK');
+        """
+        )
+    ).replace('__RAW_JSON__', json.dumps(raw_json))
 
     run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
     assert run.returncode == 0, f'Workbench JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'

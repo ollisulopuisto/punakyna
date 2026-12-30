@@ -16,7 +16,6 @@ def test_unit_space():
         ('Paketti painaa 2,5kg.', '2,5\xa0kg'),
         ('Pituus on 180cm.', '180\xa0cm'),
         ('Määrä on 2dl maitoa.', '2\xa0dl'),
-        ('Huone on 20m2.', '20\xa0m2'),
         ('Lämpötila on 21°C.', '21\xa0°C'),
         ('Taajuus on 50Hz.', '50\xa0Hz'),
         ('Teho on 10kW.', '10\xa0kW'),
@@ -25,6 +24,10 @@ def test_unit_space():
     ):
         res = hits(text, 'TYPO_UNIT_SPACE')
         assert len(res) == 1 and res[0].replacements == [fix], text
+    # Tiivis m2/m3 kuuluu TYPO_UNIT_POWERille: kaksi paallekkaista ehdotusta
+    # samalle jaksolle jatti hyvaksy-kaikki-kierroksella ylaindeksin tekematta.
+    assert not hits('Huone on 20m2.', 'TYPO_UNIT_SPACE')
+    assert len(hits('Huone on 20m2.', 'TYPO_UNIT_POWER')) == 1
     for clean in (
         'Ostan 10 kg perunoita.',
         'Matka on 5 km pitkä.',

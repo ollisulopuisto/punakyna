@@ -96,18 +96,25 @@ def test_typo_unit_power_flagged(text, fixed_text):
     assert hits(patched, 'TYPO_UNIT_POWER') == []
 
 
-def test_typo_unit_power_tight_m2_no_corruption():
+def test_typo_unit_power_tight_m2_converges_in_one_pass():
+    # Tiivis m2/m3 sai ennen kaksi paallekkaista ehdotusta samalle jaksolle:
+    # TYPO_UNIT_SPACE (warning) voitti hyvaksy-kaikki-jarjestyksen ja jatti "50 m2".
     text = 'Huone on 50m2.'
     suggs = check_text(text, use_spelling=False, use_gc=False)
-    assert any(s.rule == 'TYPO_UNIT_POWER' for s in suggs)
+    power = [s for s in suggs if s.rule == 'TYPO_UNIT_POWER']
+    assert len(power) == 1, suggs
+    assert not [s for s in suggs if s.rule == 'TYPO_UNIT_SPACE'], suggs
     fixed, applied, _ = apply_fixes(text, suggs, severities=('error', 'warning', 'style'))
     assert applied >= 1
-    assert fixed in ('Huone on 50\u00a0m².', 'Huone on 50\u00a0m2.')
-    # Toinen kierros vie mahdollisen 50\u00a0m2:n puhtaaseen 50\u00a0m²-muotoon.
-    suggs2 = check_text(fixed, use_spelling=False, use_gc=False)
-    fixed2, _, _ = apply_fixes(fixed, suggs2, severities=('error', 'warning', 'style'))
-    assert fixed2 == 'Huone on 50\u00a0m².'
-    assert '²²' not in fixed2 and '  ' not in fixed2
+    assert fixed == 'Huone on 50\u00a0m².'
+
+
+def test_typo_unit_power_tight_units_accept_all_once():
+    text = 'Ajoimme 50m2 asunnossa ja 3m3 kuutiota.'
+    suggs = check_text(text, use_spelling=False, use_gc=False)
+    assert not [s for s in suggs if s.rule == 'TYPO_UNIT_SPACE'], suggs
+    fixed, _, _ = apply_fixes(text, suggs, severities=('error', 'warning', 'style'))
+    assert fixed == 'Ajoimme 50\u00a0m² asunnossa ja 3\u00a0m³ kuutiota.'
 
 
 @pytest.mark.parametrize('text', [
@@ -212,3 +219,34 @@ def test_registry_batch7_counts_and_sources():
     assert up.default_on is True
     assert up.source_status == 'verified'
     assert 'https://kielitoimistonohjepankki.fi/ohje/lyhenteet-pisteettomat/' in up.sources
+
+
+# --- 4. TYPO_DOUBLE_DOT: etuliiketarkistus skaalautuu lineaarisesti ---
+
+def test_typo_double_dot_prefix_scan_is_linear():
+    import time
+
+    from punakyna.rules import _check_fulltext_typo
+
+    def best(n, repeat=3):
+        best_t, out = None, None
+        for _ in range(repeat):
+            text = 'Sana .. ' * n
+            t0 = time.perf_counter()
+            out = _check_fulltext_typo(text, 0, False)
+            dt = time.perf_counter() - t0
+            if best_t is None or dt < best_t:
+                best_t = dt
+        return best_t, out
+
+    # Jokainen ".." laukaisi ennen _RE_BLANK_BEFORE.search(text[:m.start()]),
+    # eli koko etuliitteen viipaloinnin: O(n^2), 8000 osumalla ~0,6 s.
+    best(100)  # lammittely
+    t_small, _ = best(1000)
+    t_large, out = best(8000)
+
+    assert len([s for s in out if s.rule == 'TYPO_DOUBLE_DOT']) == 8000
+    assert t_large < 0.20, f'{t_large * 1000:.1f} ms / 8000 osumaa'
+    # 8x syote ei saa maksaa 64x aikaa (neliollinen kasvu)
+    assert t_large < 40 * t_small + 0.05, f'{t_small * 1000:.1f} ms -> {t_large * 1000:.1f} ms'
+

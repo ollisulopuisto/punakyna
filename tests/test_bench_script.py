@@ -26,19 +26,25 @@ def _assert_stat_entry(entry: dict, expected_rounds: int) -> None:
     assert entry['max_ms'] == pytest.approx(max(samples), abs=1e-6)
 
 
+def _load_bench():
+    """Lataa scripts/bench.py moduulina (se ei ole paketin osa)."""
+    import importlib.util
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    spec = importlib.util.spec_from_file_location('punakyna_bench', BENCH_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    return bench
+
+
 def test_bench_script_exists():
     assert BENCH_SCRIPT.is_file()
 
 
 def test_bench_helpers_and_corpora():
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location('punakyna_bench', BENCH_SCRIPT)
-    assert spec is not None and spec.loader is not None
-    bench = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bench)
+    bench = _load_bench()
 
     # Deterministic corpora across calls
     d1 = bench.make_dirty_finnish_doc(seed=0)
@@ -118,6 +124,8 @@ def test_bench_json_cli_quick():
         'python_version',
         'libvoikko_version',
         'git_sha',
+        'git_dirty',
+        'warnings',
         'args',
     ):
         assert key in meta, f'missing metadata.{key}'
@@ -182,3 +190,51 @@ def test_bench_human_output_cli():
     assert 'span_merge_overlap' in out
     assert 'apply_fixes_scaling' in out
     assert 'markdown_mask_adversarial' in out
+
+
+def test_bench_missing_corpus_is_reported_not_skipped_silently(monkeypatch):
+    bench = _load_bench()
+    monkeypatch.setattr(bench, 'REPO_MD_FILES', ('README.md', 'docs/ei-ole-tallaista.md'))
+    texts, warnings = bench._read_repo_md_files()
+    assert 'README.md' in texts
+    assert 'docs/ei-ole-tallaista.md' not in texts
+    assert any('docs/ei-ole-tallaista.md' in w for w in warnings), warnings
+
+
+def test_bench_git_state_marks_dirty_tree(tmp_path):
+    bench = _load_bench()
+    repo = tmp_path / 'repo'
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=str(repo), capture_output=True, text=True)
+
+    assert git('init', '-q').returncode == 0, git('init', '-q').stderr
+    git('config', 'user.email', 'bench@example.com')
+    git('config', 'user.name', 'Bench Test')
+    (repo / 'a.txt').write_text('x\n', encoding='utf-8')
+    git('add', 'a.txt')
+    assert git('commit', '-qm', 'init').returncode == 0
+
+    clean = bench._detect_git_state(repo)
+    assert clean['sha']
+    assert clean['dirty'] is False
+
+    # Muokkaamaton tyopuu, mutta uusi tiedosto -> likainen
+    (repo / 'uusi.txt').write_text('z\n', encoding='utf-8')
+    untracked = bench._detect_git_state(repo)
+    assert untracked['sha'] == clean['sha']
+    assert untracked['dirty'] is True
+
+    # Myos seurattuun tiedostoon tehty muutos -> likainen
+    git('add', 'uusi.txt')
+    assert git('commit', '-qm', 'add').returncode == 0
+    (repo / 'a.txt').write_text('y\n', encoding='utf-8')
+    assert bench._detect_git_state(repo)['dirty'] is True
+
+
+def test_bench_git_state_outside_repository(tmp_path):
+    bench = _load_bench()
+    state = bench._detect_git_state(tmp_path)
+    assert state['sha'] is None
+    assert state['dirty'] is None
