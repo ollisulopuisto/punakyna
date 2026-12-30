@@ -325,3 +325,168 @@ def test_more_intransitive_perfect_and_sanapari():
     ):
         res = hits(text, 'TYPO_SANAPARI')
         assert len(res) == 1 and res[0].replacements == [fix], text
+
+
+def test_adpos_pron_part():
+    for text, fix in (
+        ('Hän tuli ilman minä.', 'ilman minua'),
+        ('Lähdimme ilman sinä.', 'ilman sinua'),
+        ('Olin ilman hän.', 'ilman häntä'),
+        ('Työ jäi ilman me.', 'ilman meitä'),
+        ('Pärjäämme ilman te.', 'ilman teitä'),
+        ('Se onnistui ilman he.', 'ilman heitä'),
+        ('Tein sen sinä varten.', 'sinua varten'),
+        ('Tämä lahja on hän varten.', 'häntä varten'),
+        ('He varten ostettiin kahvia.', 'Heitä varten'),
+        ('Tämä oli vailla minä.', 'vailla minua'),
+        ('He jäivät minä vailla.', 'minua vailla'),
+    ):
+        res = hits(text, 'ADPOS_PRON_PART')
+        assert len(res) == 1 and res[0].severity == 'error' and res[0].replacements == [fix], text
+    for clean in (
+        'Hän tuli ilman minua.',
+        'Tein sen sinua varten.',
+        'Olin vailla häntä.',
+        'Me ilman muuta tulemme.',
+        'Ennen minä asuin Turussa.',
+        'Minä vastaan puhelimeen.',
+        'Hän lähti ilman.',
+    ):
+        assert not hits(clean, 'ADPOS_PRON_PART'), clean
+
+
+def test_currency_order():
+    for text, fix in (
+        ('Hinta on €10.', '10\xa0€'),
+        ('Hinta on € 10.', '10\xa0€'),
+        ('Maksoi €29,90.', '29,90\xa0€'),
+        ('Vuokra on €1 000 kuussa.', '1\xa0000\xa0€'),
+    ):
+        res = hits(text, 'TYPO_CURRENCY_ORDER')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Hinta on 10 €.',
+        'Maksoi 29,90 €.',
+        'Hinta on €10.50.',
+    ):
+        assert not hits(clean, 'TYPO_CURRENCY_ORDER'), clean
+
+
+def test_date_month_case_and_leading_zero():
+    for text, fix in (
+        ('Tapahtuma on 15. tammikuu.', '15. tammikuuta'),
+        ('Hän syntyi 5. maaliskuu 1990.', '5. maaliskuuta'),
+        ('Aloitamme 1. kesäkuu.', '1. kesäkuuta'),
+    ):
+        res = hits(text, 'TYPO_DATE_MONTH_CASE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Tapahtuma on 15. tammikuuta.',
+        'Hän syntyi 5. maaliskuuta 1990.',
+        '1. Tammikuu',
+        'Aika on 1.2. kesäkuuta.',
+    ):
+        assert not hits(clean, 'TYPO_DATE_MONTH_CASE'), clean
+    for text, fix in (
+        ('Päiväys on 03.04.2025.', '3.4.2025'),
+        ('Kokous on 05.12.2025.', '5.12.2025'),
+        ('Alkaa 15.04.2025.', '15.4.2025'),
+        ('Alkaa 1.02.2025.', '1.2.2025'),
+    ):
+        res = hits(text, 'TYPO_DATE_FORMAT')
+        assert len(res) == 1 and res[0].severity == 'style' and res[0].replacements == [fix], text
+    for clean in (
+        'Päiväys on 3.4.2025.',
+        'Kokous on 15.12.2025.',
+        'Versio 01.02.03 julkaistiin.',
+    ):
+        assert not hits(clean, 'TYPO_DATE_FORMAT'), clean
+
+
+def test_slash_space_and_ja_tai():
+    for text, fix in (
+        ('Nopeus on 80 km / h.', 'km/h'),
+        ('Hinta on 50 € / kk.', '€/kk'),
+        ('Hinta on 5 € / kg.', '€/kg'),
+        ('Virtaus on 3 l / min.', 'l/min'),
+    ):
+        res = hits(text, 'TYPO_SLASH_SPACE')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in (
+        'Nopeus on 80 km/h.',
+        'Helsingin Sanomat / Hufvudstadsbladet',
+    ):
+        assert not hits(clean, 'TYPO_SLASH_SPACE'), clean
+    for text, fix in (
+        ('Ota kahvia ja/tai teetä.', 'tai'),
+        ('Unohditko tunnuksen ja / tai salasanan?', 'tai'),
+        ('Ja/tai molemmat.', 'Tai'),
+    ):
+        res = hits(text, 'STYLE_JA_TAI')
+        assert len(res) == 1 and res[0].severity == 'style' and res[0].replacements == [fix], text
+    for clean in (
+        'Ota kahvia tai teetä.',
+        'https://example.com/ja/tai',
+    ):
+        assert not hits(clean, 'STYLE_JA_TAI'), clean
+
+
+def test_expanded_rules_imp_num_comp_hyphen_vrt():
+    # NEG_CONNEGATIVE: monikon ja 3. persoonan kielteinen imperatiivi (VISK §118)
+    for bad in ('Älkää tee sitä.', 'Älkää mene sinne.', 'Älköön tee sitä.'):
+        assert len(hits(bad, 'NEG_CONNEGATIVE')) == 1, bad
+    for ok in ('Älkää tehkö sitä.', 'Älkää menkö sinne.', 'Älköön tehkö sitä.',
+               'Älkäämme unohtako sitä.', 'Älä tee sitä.', 'Älä mene sinne.',
+               'Älkää olko huolissanne.', 'Älköön tehtäkö virheitä.'):
+        assert not hits(ok, 'NEG_CONNEGATIVE'), ok
+    # NUM_NOUN_CASE: monikon nominatiivi numeraalin jälkeen
+    for bad in ('Kaksi talot ovat isoja.', 'Kolme lapset leikkivät.', 'Hän osti 5 kirjat.'):
+        assert len(hits(bad, 'NUM_NOUN_CASE')) == 1, bad
+    for ok in ('Kaksi taloa on isoja.', 'Kolme lasta leikkii.', 'Hän osti 5 kirjaa.'):
+        assert not hits(ok, 'NUM_NOUN_CASE'), ok
+    # WORD_DOUBLE_COMP: myös monikon nominatiivi
+    assert hits('Uudet mallit ovat enemmän paremmat.', 'WORD_DOUBLE_COMP')[0].replacements == ['paremmat']
+    # TYPO_NUM_HYPHEN: uudet johdokset
+    for text, fix in (
+        ('Kyseessä on 5 henkinen perhe.', '5-henkinen'),
+        ('Talossa on 4 kerroksinen rakenne.', '4-kerroksinen'),
+        ('Kirja on 3 osainen.', '3-osainen'),
+        ('Matka on 100 metrinen.', '100-metrinen'),
+        ('Hän osti 2 litraisen pullon.', '2-litraisen'),
+    ):
+        res = hits(text, 'TYPO_NUM_HYPHEN')
+        assert len(res) == 1 and res[0].replacements == [fix], text
+    for clean in ('Perheessä on 5 henkeä.', 'Talossa on 4 kerrosta.', 'Matka on 100 metriä.'):
+        assert not hits(clean, 'TYPO_NUM_HYPHEN'), clean
+    # TYPO_ABBR_DOT: vrt
+    assert hits('Tämä eroaa (vrt s. 5).', 'TYPO_ABBR_DOT')[0].replacements == ['vrt.']
+    assert not hits('Tämä eroaa (vrt. s. 5).', 'TYPO_ABBR_DOT')
+
+
+def test_double_comp_only_in_the_nominative():
+    """Muissa sijoissa "enemmän" on usein oma määränsä: "maksaa enemmän / paremmasta"."""
+    for clean in (
+        'Maksan enemmän paremmasta laadusta.',
+        'Kuluttajat maksavat enemmän nopeammasta yhteydestä.',
+        'Meidän pitää tehdä enemmän paremman maailman puolesta.',
+        'Haluan enemmän parempaa kahvia.',
+        'Tarvitsen enemmän parempia ideoita.',
+        'Panostamme enemmän parempaan palveluun.',
+        'Hän luottaa enemmän vanhempiin työntekijöihin.',
+    ):
+        assert not hits(clean, 'WORD_DOUBLE_COMP'), clean
+
+
+def test_negative_imperative_with_its_verb_later():
+    """Kieltosanan ja -ko/-kö-muodon välissä saa olla partisiippi tai verbiltä näyttävä sana."""
+    for clean in (
+        'Älkää väsyneinä ajako autoa.',
+        'Älkää humaltuneina menkö veteen.',
+        'Älkää muista välittäkö.',
+        'Älkää väsyneinä tai muuten huonossa kunnossa ajako autoa.',
+        'Älkää väsyneinä, sairaina tai humalassa ajako autoa.',
+        'Älköön kukaan väsyneenä ajako autoa.',
+    ):
+        assert not hits(clean, 'NEG_CONNEGATIVE'), clean
+    for bad in ('Älkää tee sitä, älkää menkö sinne.', 'Älkää tulkaa tänne.', 'Älkää tee sitä älkääkä menkö sinne.'):
+        assert len(hits(bad, 'NEG_CONNEGATIVE')) == 1, bad

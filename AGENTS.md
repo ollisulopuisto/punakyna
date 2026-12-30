@@ -1,5 +1,22 @@
 # Agent instructions
 
+- 2026-12-29 (`feat/batch-66-rules`, off `main` `a3702be`):
+  Added 5 verified rules (**66 rules: 62 verified, 0 chapter, 4 engine**):
+  `ADPOS_PRON_PART` (`VISK §692, §699, §1234`, `error`), `TYPO_CURRENCY_ORDER`
+  (`rahasummat`, `warning`), `TYPO_DATE_MONTH_CASE`
+  (`ajanilmaukset-paivays-ja-vuosiluku`, `warning`, full-text because Voikko
+  splits after `15.`), `TYPO_SLASH_SPACE` (`vinoviiva`, `warning`), and
+  `STYLE_JA_TAI` (`konjunktiot-merkintatapa-ja-tai`, `style`). Expanded 6
+  existing rules: `NEG_CONNEGATIVE` (fixed plural/jussive imperative gap
+  `älkää`/`älköön`/`älkööt`/`älkäämme`, `VISK §118`), `NUM_NOUN_CASE` (plural
+  nominative after numerals), `TYPO_DATE_FORMAT` (leading zeros `03.04.2025` /
+  `1.02.2025`, `style`), `TYPO_NUM_HYPHEN` (+29 adjective stems),
+  `WORD_DOUBLE_COMP` (plural nominative; other cases are often correct), and
+  `TYPO_ABBR_DOT` (`vrt`, also added to `pipeline._ABBREV`). Synced
+  `registry.py`, `docs/coverage-map.md`, `README.md`, `CHANGELOG.md`, and
+  `TODO.md`.
+  Next: verify Wikipedia sweep results and continue with the next batch.
+
 - 2026-12-29 (`claude/negation-pronouns-with-dots`, off `main` `d3efee9`):
   `NEG_NUMBER` now matches `minä`/`sinä`/`hän` and suggests `eivät`, not `eivat`;
   it skips a contrast after a comma and a coordinated subject. See TODO.md.

@@ -1,5 +1,32 @@
 # TODO
 
+## 2026-12-29: 5 uutta sääntöä + 6 laajennusta (66 sääntöä, 62/62 verified)
+
+- Tehty (`feat/batch-66-rules`, haarautettu `main` / `a3702be`):
+  - Uudet säännöt (`tests/test_new_rules.py`, kaikki lähteet vahvistettu):
+    `ADPOS_PRON_PART` (`VISK §692, §699, §1234`, `error`), `TYPO_CURRENCY_ORDER`
+    (`rahasummat`, `warning`), `TYPO_DATE_MONTH_CASE`
+    (`ajanilmaukset-paivays-ja-vuosiluku`, `warning`, koko tekstille),
+    `TYPO_SLASH_SPACE` (`vinoviiva`, `warning`), `STYLE_JA_TAI`
+    (`konjunktiot-merkintatapa-ja-tai`, `style`).
+  - Korjattu ja laajennettu olemassa olevia sääntöjä: `NEG_CONNEGATIVE`
+    (monikon ja 3. persoonan kielteinen imperatiivi `älkää`/`älköön`/`älkööt`/
+    `älkäämme`, `VISK §118`), `NUM_NOUN_CASE` (monikon nominatiivi numeraalin
+    jälkeen), `TYPO_DATE_FORMAT` (etunollat `03.04.2025` / `1.02.2025`, `style`),
+    `TYPO_NUM_HYPHEN` (+29 johdosvartaloa), `WORD_DOUBLE_COMP` (myös
+    monikon nominatiivi), `TYPO_ABBR_DOT` (`vrt`).
+  - `punakyna/registry.py`, `docs/coverage-map.md` ja `README.md` synkronoitu
+    (**66 sääntöä: 62 verified, 0 chapter, 4 engine**).
+  - 24 artikkelin fi.wikipedia-ajo (88 274 sanaa): **0 väärää hälytystä**
+    uusilla ja laajennetuilla säännöillä (1 tosi `TYPO_NUM_HYPHEN`:
+    *Formula 1* `3,5 litraisella`; 2 vanhaa `NEG_CONNEGATIVE`-osumaa
+    sulkujen/ellipsin reunatapauksia).
+  - Stressitestattu 40 vaikealla puhtaalla lauseella (0 väärää hälytystä);
+    301 ei-verkkotestiä läpi, savutesti 0/41, ruff F puhdas.
+- Seuraavaksi: katkaise `NEG_CONNEGATIVE`-etsintä sulkeeseen `)` ja jatka
+  seuraavalla erällä (esim. `STYLE_ABBR_KTS`, `TYPO_REPEATED_PUNCT` tai
+  `eval/`-parannukset).
+
 ## 2026-12-29: NEG_NUMBER ja ääkköset
 
 - Tehty (`claude/negation-pronouns-with-dots`, haarautettu `main` / `d3efee9`):
