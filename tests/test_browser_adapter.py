@@ -5,13 +5,17 @@ valefunktioilla ja wordlist ohjataan tmp_path-hakemistoon PUNAKYNA_CONFIG:lla.
 """
 import importlib.util
 import json
+import re
+import shutil
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 _HOST_PATH = Path(__file__).resolve().parents[1] / 'adapters' / 'browser' / 'native_host.py'
+_BG_JS_PATH = Path(__file__).resolve().parents[1] / 'adapters' / 'browser' / 'extension' / 'background.js'
 
 
 def _load_host():
@@ -308,3 +312,149 @@ def test_multi_frame_continues_after_error(host, monkeypatch):
         {'error': 'tuntematon toiminto'},
         {'rules': [{'id': 'R1'}]},
     ]
+
+
+def test_background_render_summary_dom_and_xss():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node puuttuu')
+
+    syntax = subprocess.run(
+        [node, '--check', str(_BG_JS_PATH)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert syntax.returncode == 0, syntax.stderr
+
+    src = _BG_JS_PATH.read_text(encoding='utf-8')
+    assert not re.search(r'\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b', src)
+
+    harness = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+const bgPath = process.argv[1];
+const code = fs.readFileSync(bgPath, 'utf8');
+
+function makeElement(tag) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: '',
+    type: '',
+    textContent: '',
+    style: {},
+    attrs: {},
+    children: [],
+    listeners: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(child) { this.children.push(child); return child; },
+    addEventListener(ev, fn) { this.listeners[ev] = fn; },
+    remove() {
+      const idx = body.children.indexOf(this);
+      if (idx >= 0) body.children.splice(idx, 1);
+    },
+    insertAdjacentHTML() { throw new Error('insertAdjacentHTML forbidden'); },
+  };
+  for (const prop of ['innerHTML', 'outerHTML']) {
+    Object.defineProperty(el, prop, {
+      get() { throw new Error(`${prop} forbidden`); },
+      set() { throw new Error(`${prop} forbidden`); },
+    });
+  }
+  return el;
+}
+
+const body = makeElement('body');
+const sandbox = {
+  console: { log() {}, error() {} },
+  document: {
+    body,
+    getElementById(id) {
+      return body.children.find((c) => c.id === id) || null;
+    },
+    createElement: makeElement,
+    write() { throw new Error('document.write forbidden'); },
+  },
+  chrome: {
+    action: { onClicked: { addListener() {} } },
+    scripting: { executeScript() {} },
+    runtime: { sendNativeMessage() {} },
+  },
+};
+
+vm.runInNewContext(code, sandbox, { filename: bgPath });
+const renderSummary = sandbox.renderSummary;
+assert.equal(typeof renderSummary, 'function');
+
+function collectText(node) {
+  return (node.textContent || '') + node.children.map(collectText).join('');
+}
+
+function findAll(node, pred, out = []) {
+  if (pred(node)) out.push(node);
+  for (const c of node.children) findAll(c, pred, out);
+  return out;
+}
+
+// 1. Replacement chips (capped at 3, invalid skipped), long sentences > 0, XSS safety
+const xss = '<img src=x onerror=alert(1)>';
+renderSummary({
+  stats: { words: 25, sentences: 2, lix: 42, reading_time_sec: 10, long_sentences_gt15: 2 },
+  suggestions: [
+    {
+      severity: 'error',
+      rule: `RULE_${xss}`,
+      message: `Viesti ${xss}`,
+      replacements: ['', '   ', null, 42, `korjaus1 ${xss}`, 'korjaus2', 'korjaus3', 'korjaus4'],
+    },
+    { severity: 'warning', rule: 'NO_ARRAY', message: 'Ei listaa', replacements: 'ei-lista' },
+    { severity: 'style', rule: 'EMPTY_LIST', message: 'Tyhjä', replacements: ['', null, 123] },
+    { severity: 'info', rule: 'MISSING', message: 'Puuttuu' },
+  ],
+});
+assert.equal(body.children.length, 1);
+const panel = body.children[0];
+const fullText = collectText(panel);
+assert.match(fullText, /Sanat: 25 · Virkkeet: 2 · LIX: 42 · Lukuaika: ~10 s · Pitkät \(>15\): 2/);
+assert.ok(fullText.includes(`korjaus1 ${xss}`));
+assert.ok(!fullText.includes('korjaus4'));
+assert.ok(fullText.includes('→ '));
+
+const items = findAll(panel, (n) => n.tagName === 'LI');
+assert.equal(items.length, 4);
+const firstChips = findAll(items[0], (n) => n.tagName === 'SPAN' && n.style.fontFamily);
+assert.deepEqual(
+  firstChips.map((c) => c.textContent),
+  [`korjaus1 ${xss}`, 'korjaus2', 'korjaus3'],
+);
+assert.ok(firstChips.every((c) => c.style.color && c.style.fontFamily.includes('monospace')));
+for (const idx of [1, 2, 3]) {
+  assert.ok(!collectText(items[idx]).includes('→ '));
+}
+
+// 2. long_sentences_gt15 omitted when 0 / missing / non-positive
+renderSummary({
+  stats: { words: 5, sentences: 1, lix: 12, reading_time_sec: 2, long_sentences_gt15: 0 },
+  suggestions: [],
+});
+const okText = collectText(body.children[0]);
+assert.ok(!okText.includes('Pitkät (>15)'));
+assert.ok(okText.includes('Ei huomautuksia.'));
+
+// 3. Error state (with XSS payload) and empty/null state preserved
+renderSummary({ error: `<script>alert(1)</script>` });
+const errText = collectText(body.children[0]);
+assert.equal(errText, 'Punakynä×Virhe: <script>alert(1)</script>');
+
+renderSummary(null);
+assert.equal(collectText(body.children[0]), 'Punakynä×Ei vastausta isännältä.');
+"""
+    res = subprocess.run(
+        [node, '-e', harness, str(_BG_JS_PATH)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f'stdout={res.stdout}\nstderr={res.stderr}'
