@@ -120,6 +120,12 @@ _INTRANSITIVE_NUT = {
     'paleltua': ('paleltunut', 'paleltuneet'), 'haihtua': ('haihtunut', 'haihtuneet'), 'jäätyä': ('jäätynyt', 'jäätyneet'),
     'sammua': ('sammunut', 'sammuneet'), 'aueta': ('auennut', 'auenneet'), 'sulkeutua': ('sulkeutunut', 'sulkeutuneet'),
     'tottua': ('tottunut', 'tottuneet'),
+    'vanheta': ('vanhennut', 'vanhenneet'), 'nuortua': ('nuortunut', 'nuortuneet'), 'kuivua': ('kuivunut', 'kuivuneet'),
+    'kastua': ('kastunut', 'kastuneet'), 'murtua': ('murtunut', 'murtuneet'), 'hajota': ('hajonnut', 'hajonneet'),
+    'repeytyä': ('repeytynyt', 'repeytyneet'), 'lohjeta': ('lohjennut', 'lohjenneet'), 'haljeta': ('haljennut', 'haljenneet'),
+    'jäähtyä': ('jäähtynyt', 'jäähtyneet'), 'lämmetä': ('lämmennyt', 'lämmenneet'), 'kypsyä': ('kypsynyt', 'kypsyneet'),
+    'homehtua': ('homehtunut', 'homehtuneet'), 'ruostua': ('ruostunut', 'ruostuneet'), 'rauhoittua': ('rauhoittunut', 'rauhoittuneet'),
+    'huolestua': ('huolestunut', 'huolestuneet'), 'kyllästyä': ('kyllästynyt', 'kyllästyneet'), 'loukkaantua': ('loukkaantunut', 'loukkaantuneet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
@@ -165,6 +171,15 @@ _SANAPARI_APART = {
     'ensitilassa': 'ensi tilassa', 'ensivuoden': 'ensi vuoden', 'kädenkäänteessä': 'käden käänteessä',
     'jollaintapaa': 'jollain tapaa', 'jollaintavoin': 'jollain tavoin', 'jollaintavalla': 'jollain tavalla',
     'aikapaljon': 'aika paljon',
+    'ajanmittaan': 'ajan mittaan', 'aikojensaatossa': 'aikojen saatossa', 'kaikenvaralta': 'kaiken varalta',
+    'pitkänaikaa': 'pitkän aikaa', 'varmuudenvuoksi': 'varmuuden vuoksi', 'sanasanalta': 'sana sanalta',
+    'näinmuodoin': 'näin muodoin', 'jollainmuotoa': 'jollain muotoa',
+    'liianpaljon': 'liian paljon', 'liianvähän': 'liian vähän', 'liianmyöhään': 'liian myöhään',
+    'kokopäivän': 'koko päivän', 'kokoyön': 'koko yön', 'kokovuoden': 'koko vuoden',
+    'kokoelämän': 'koko elämän', 'kokomaan': 'koko maan',
+    'ensinäkemältä': 'ensi näkemältä', 'ensikuulemalta': 'ensi kuulemalta', 'ensisilmäyksellä': 'ensi silmäyksellä',
+    'ensihetkellä': 'ensi hetkellä', 'ensihetkestä': 'ensi hetkestä', 'ensikatsauksella': 'ensi katsauksella',
+    'ensituntumalta': 'ensi tuntumalta', 'ensiyrittämällä': 'ensi yrittämällä',
 }
 _SANAPARI_APART_FULL = {
     **_SANAPARI_APART,
@@ -336,7 +351,7 @@ _RE_NUM_HY = re.compile(
     r'|(?<!\w)(\d+)[ \t]+(vuotia(?:s|an|at|ita|iden|ana|aksi|alla|alle|alta|assa|asta)|vuotin(?:en|sen)|vuotis[a-zåäö]*)(?!\w)'
     r'|(?<!\w)(\d+)[ \t]+((?:' + _NUM_HY_STEMS + r')(?:nen|sen|sta|stä|sella|sellä|selle|selta|seltä|sessa|sessä|sesta|sestä|seen|set|sia|siä|sien|silla|sillä|sille|silta|siltä|sissa|sissä|sista|sistä|siin|sena|senä|seksi))(?!\w)'
 )
-_NUM_HY_HINT = ('luv', 'vuot', 'luku', 'inen', 'isen', 'ista', 'istä', 'iset', 'isia', 'isiä', 'iseen', 'isella', 'isellä', 'iselta', 'iseltä', 'isessa', 'isessä', 'isesta', 'isestä', 'isilta', 'isiltä', 'isille', 'isilla', 'isillä', 'isissa', 'isissä', 'isista', 'isistä', 'isiin', 'isena', 'isenä', 'iseksi', 'nen', 'sen')
+_NUM_HY_HINT = ('luv', 'vuot', 'luku', 'inen', 'isen', 'ista', 'istä', 'iset', 'isia', 'isiä', 'sien', 'iseen', 'isella', 'isellä', 'iselta', 'iseltä', 'isessa', 'isessä', 'isesta', 'isestä', 'isilta', 'isiltä', 'isille', 'isilla', 'isillä', 'isissa', 'isissä', 'isista', 'isistä', 'isiin', 'isena', 'isenä', 'iseksi', 'nen', 'sen')
 _RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
 _RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
 _RE_DASH_HY = re.compile(r'( --? )(?=[^\s+\-*/=0-9|])')

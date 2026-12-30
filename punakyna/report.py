@@ -16,9 +16,9 @@ _SEV_RANK = {'info': 0, 'style': 1, 'warning': 2, 'error': 3}
 _SEV_LABEL = {'error': 'Virhe', 'warning': 'Varoitus', 'style': 'Tyyli', 'info': 'Info'}
 
 _CSS = """
-:root { --bg: #ffffff; --fg: #1d232a; --muted: #5c6670; --card: #f6f8fa; --border: #d8dee4; --accent: #2563eb; --ok: #15803d; --warn-fg: #b45309; }
+:root { --bg: #ffffff; --fg: #1d232a; --muted: #5c6670; --card: #f6f8fa; --border: #d8dee4; --accent: #2563eb; --ok: #15803d; --warn-fg: #b45309; --del-bg: rgba(220, 38, 38, .16); --del-fg: #991b1b; --ins-bg: rgba(21, 128, 61, .16); --ins-fg: #166534; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #12161b; --fg: #e6edf3; --muted: #9aa5b1; --card: #1b222a; --border: #303843; --accent: #60a5fa; --ok: #4ade80; --warn-fg: #fbbf24; }
+  :root { --bg: #12161b; --fg: #e6edf3; --muted: #9aa5b1; --card: #1b222a; --border: #303843; --accent: #60a5fa; --ok: #4ade80; --warn-fg: #fbbf24; --del-bg: rgba(248, 113, 113, .22); --del-fg: #fca5a5; --ins-bg: rgba(74, 222, 128, .20); --ins-fg: #86efac; }
 }
 body { font: 16px/1.6 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; }
 h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
@@ -35,7 +35,9 @@ h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
 .wb-status { font-size: .82rem; color: var(--ok); }
 .doc { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; }
 .doc[hidden] { display: none; }
-mark { padding: 0 1px; border-radius: 3px; color: inherit; cursor: help; scroll-margin-top: 2rem; transition: opacity .15s ease, background-color .15s ease; }
+mark { padding: 0 1px; border-radius: 3px; color: inherit; cursor: pointer; scroll-margin-top: 2rem; transition: opacity .15s ease, background-color .15s ease; }
+del.wb-del { background: var(--del-bg); color: var(--del-fg); text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
+ins.wb-ins { background: var(--ins-bg); color: var(--ins-fg); text-decoration: underline; text-decoration-thickness: 1.5px; padding: 0 2px; border-radius: 3px; }
 mark.sev-error { background: rgba(220, 38, 38, .22); border-bottom: 2px solid #dc2626; }
 mark.sev-warning { background: rgba(217, 119, 6, .22); border-bottom: 2px solid #d97706; }
 mark.sev-style { background: rgba(37, 99, 235, .18); border-bottom: 2px solid #2563eb; }
@@ -78,13 +80,14 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 .jump:hover { text-decoration: underline; }
 .repl { font-family: ui-monospace, monospace; background: rgba(16, 185, 129, .15); padding: .1rem .35rem; border-radius: 4px; }
 @media print {
-  :root { --bg: #ffffff; --fg: #000000; --muted: #444444; --card: #ffffff; --border: #cccccc; }
+  :root { --bg: #ffffff; --fg: #000000; --muted: #444444; --card: #ffffff; --border: #cccccc; --del-bg: #fee2e2; --del-fg: #7f1d1d; --ins-bg: #dcfce7; --ins-fg: #14532d; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; color: #000; background: #fff; }
   .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note, .wb-shortcuts { display: none !important; }
   .stats, .doc, .issue { background: #fff; break-inside: avoid; }
   .issue.is-hidden { display: block; }
   .issue.is-focused { outline: none; }
-  mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; border-bottom-width: 1.5px; }
+  mark, del.wb-del, ins.wb-ins { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  mark { border-bottom-width: 1.5px; }
   mark.is-dim { background: transparent; border-bottom-color: transparent; }
   a { color: #000; text-decoration: none; }
   @page { margin: 1.5cm; }
@@ -113,7 +116,7 @@ _WORKBENCH_JS = """
     if (match) markById.set(parseInt(match[1], 10), m);
   });
 
-  function setFocused(id) {
+  function setFocused(id, scrollOpts) {
     if (focusedIssueId !== null && issueById.has(focusedIssueId)) {
       issueById.get(focusedIssueId).classList.remove('is-focused');
     }
@@ -122,9 +125,19 @@ _WORKBENCH_JS = """
       var el = issueById.get(id);
       el.classList.add('is-focused');
       if (typeof el.focus === 'function') el.focus();
-      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView(scrollOpts || { block: 'nearest' });
     }
   }
+
+  marks.forEach(function (m) {
+    m.addEventListener('click', function () {
+      var idx = parseInt(m.getAttribute('data-idx'), 10);
+      if (isNaN(idx)) return;
+      var el = issueById.get(idx);
+      if (!el || el.classList.contains('is-hidden')) return;
+      setFocused(idx, { behavior: 'smooth', block: 'center' });
+    });
+  });
 
   function getSearchText(el) {
     var ds = el.getAttribute('data-search');
@@ -153,6 +166,7 @@ _WORKBENCH_JS = """
         issueById.get(focusedIssueId).classList.contains('is-hidden')) {
       setFocused(null);
     }
+    if (typeof updateAcceptVisibleBtn === 'function') updateAcceptVisibleBtn();
   }
 
   btns.forEach(function (btn) {
@@ -220,11 +234,13 @@ _WORKBENCH_JS = """
   var counterEl = document.getElementById('pk-counter');
   var statusEl = document.getElementById('pk-status');
   var acceptAllBtn = document.getElementById('pk-accept-all');
+  var acceptVisibleBtn = document.getElementById('pk-accept-visible');
   var clearAllBtn = document.getElementById('pk-clear-all');
   var copyBtn = document.getElementById('pk-copy-fixed');
   var downloadBtn = document.getElementById('pk-download-txt');
   var docOriginal = document.getElementById('pk-doc-original');
   var docFixed = document.getElementById('pk-doc-fixed');
+  var docDiff = document.getElementById('pk-doc-diff');
   var viewBtns = document.querySelectorAll('.wb-view-btn');
 
   var acceptBtnById = new Map();
@@ -257,8 +273,29 @@ _WORKBENCH_JS = """
     return conflict;
   }
 
-  function buildFixedText() {
-    if (accepted.size === 0) return rawText;
+  function isItemVisible(item) {
+    var el = issueById.get(item.id);
+    return Boolean(el) && !el.classList.contains('is-hidden');
+  }
+
+  function canAcceptVisible() {
+    for (var i = 0; i < sortedReplaceable.length; i++) {
+      var item = sortedReplaceable[i];
+      if (accepted.has(item.id) || ignored.has(item.id)) continue;
+      if (!isItemVisible(item)) continue;
+      if (!hasAcceptedConflict(item)) return true;
+    }
+    return false;
+  }
+
+  function updateAcceptVisibleBtn() {
+    if (acceptVisibleBtn) {
+      acceptVisibleBtn.disabled = (replaceable.length === 0 || !canAcceptVisible());
+    }
+  }
+
+  function getActiveAccepted() {
+    if (accepted.size === 0) return [];
     var active = [];
     accepted.forEach(function (replIdx, id) {
       var item = byId.get(id);
@@ -266,10 +303,15 @@ _WORKBENCH_JS = """
       var repl = item.replacements[replIdx] !== undefined ? item.replacements[replIdx] : item.replacements[0];
       active.push({ item: item, repl: repl });
     });
-    if (active.length === 0) return rawText;
     active.sort(function (a, b) {
       return (a.item.start - b.item.start) || (a.item.end - b.item.end) || (a.item.id - b.item.id);
     });
+    return active;
+  }
+
+  function buildFixedText() {
+    var active = getActiveAccepted();
+    if (active.length === 0) return rawText;
     var out = [];
     var cur = 0;
     for (var i = 0; i < active.length; i++) {
@@ -283,6 +325,46 @@ _WORKBENCH_JS = """
     return out.join('');
   }
 
+  function renderDiff() {
+    if (!docDiff) return;
+    while (docDiff.firstChild) docDiff.removeChild(docDiff.firstChild);
+    var active = getActiveAccepted();
+    if (active.length === 0) {
+      docDiff.appendChild(document.createTextNode(rawText));
+      return;
+    }
+    var cur = 0;
+    for (var i = 0; i < active.length; i++) {
+      var s = active[i].item;
+      if (s.start < cur) continue;
+      if (s.start > cur) {
+        docDiff.appendChild(document.createTextNode(codepoints.slice(cur, s.start).join('')));
+      }
+      var origFrag = codepoints.slice(s.start, s.end).join('');
+      var replText = active[i].repl;
+      if (origFrag !== replText) {
+        if (origFrag.length > 0) {
+          var delEl = document.createElement('del');
+          delEl.className = 'wb-del';
+          delEl.textContent = origFrag;
+          docDiff.appendChild(delEl);
+        }
+        if (replText.length > 0) {
+          var insEl = document.createElement('ins');
+          insEl.className = 'wb-ins';
+          insEl.textContent = replText;
+          docDiff.appendChild(insEl);
+        }
+      } else {
+        docDiff.appendChild(document.createTextNode(origFrag));
+      }
+      cur = s.end;
+    }
+    if (cur < codepoints.length) {
+      docDiff.appendChild(document.createTextNode(codepoints.slice(cur).join('')));
+    }
+  }
+
   function setStatus(msg) {
     if (statusEl) statusEl.textContent = msg;
   }
@@ -292,6 +374,7 @@ _WORKBENCH_JS = """
       counterEl.textContent = 'Hyväksytty ' + accepted.size + ' / ' + replaceable.length + ' · Ohitettu ' + ignored.size;
     }
     if (acceptAllBtn) acceptAllBtn.disabled = replaceable.length === 0;
+    updateAcceptVisibleBtn();
     // Tyhjennä on käytettävissä aina kun nollattavaa on: myös rivit, joilla ei ole
     // kelvollista jaksotusta, voi ohittaa, eikä payload silloin kanna yhtään ehdotusta.
     if (clearAllBtn) clearAllBtn.disabled = (accepted.size === 0 && ignored.size === 0);
@@ -333,6 +416,7 @@ _WORKBENCH_JS = """
     });
 
     if (docFixed) docFixed.textContent = buildFixedText();
+    if (docDiff) renderDiff();
   }
 
   function toggleAccept(id) {
@@ -397,6 +481,19 @@ _WORKBENCH_JS = """
     });
   }
 
+  if (acceptVisibleBtn) {
+    acceptVisibleBtn.addEventListener('click', function () {
+      sortedReplaceable.forEach(function (item) {
+        if (accepted.has(item.id) || ignored.has(item.id)) return;
+        if (!isItemVisible(item)) return;
+        if (hasAcceptedConflict(item)) return;
+        accepted.set(item.id, selectedRepl.has(item.id) ? selectedRepl.get(item.id) : 0);
+      });
+      setStatus('');
+      syncUI();
+    });
+  }
+
   if (clearAllBtn) {
     clearAllBtn.addEventListener('click', function () {
       accepted.clear();
@@ -409,16 +506,22 @@ _WORKBENCH_JS = """
   viewBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var view = btn.getAttribute('data-view');
+      var showOrig = view === 'original';
       var showFixed = view === 'fixed';
+      var showDiff = view === 'diff';
       viewBtns.forEach(function (b) {
         var on = b === btn;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      if (docOriginal) docOriginal.hidden = showFixed;
+      if (docOriginal) docOriginal.hidden = !showOrig;
       if (docFixed) {
         if (showFixed) docFixed.textContent = buildFixedText();
         docFixed.hidden = !showFixed;
+      }
+      if (docDiff) {
+        if (showDiff) renderDiff();
+        docDiff.hidden = !showDiff;
       }
     });
   });
@@ -697,11 +800,13 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     workbench_bar = (
         '<div class="wb-bar" role="toolbar" aria-label="Muokkaustyökalut">\n'
         '  <div class="wb-group" role="group" aria-label="Näkymä">\n'
-        '    <button type="button" class="wb-btn wb-view-btn active" data-view="original" aria-pressed="true">Alkuperäinen</button>\n'
-        '    <button type="button" class="wb-btn wb-view-btn" data-view="fixed" aria-pressed="false">Korjattu teksti</button>\n'
+        '    <button type="button" class="wb-btn wb-view-btn active" id="pk-view-orig" data-view="original" aria-pressed="true">Alkuperäinen</button>\n'
+        '    <button type="button" class="wb-btn wb-view-btn" id="pk-view-fixed" data-view="fixed" aria-pressed="false">Korjattu teksti</button>\n'
+        '    <button type="button" class="wb-btn wb-view-btn" id="pk-view-diff" data-view="diff" aria-pressed="false">Vertaa muutoksia</button>\n'
         '  </div>\n'
         '  <div class="wb-group">\n'
         f'    <button type="button" class="wb-btn" id="pk-accept-all"{accept_all_disabled}>Hyväksy kaikki</button>\n'
+        f'    <button type="button" class="wb-btn" id="pk-accept-visible"{accept_all_disabled}>Hyväksy näkyvät</button>\n'
         '    <button type="button" class="wb-btn" id="pk-clear-all" disabled>Tyhjennä</button>\n'
         '  </div>\n'
         '  <div class="wb-group">\n'
@@ -738,6 +843,7 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
 {workbench_bar}
 <div class="doc" id="pk-doc-original">{highlighted}</div>
 <div class="doc doc-fixed" id="pk-doc-fixed" hidden>{esc_plain}</div>
+<div class="doc doc-diff" id="pk-doc-diff" hidden>{esc_plain}</div>
 <h2>Havainnot ({len(suggestions)})</h2>
 {filters_html}
 {issues_html}

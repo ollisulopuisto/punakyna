@@ -101,6 +101,9 @@ def text_stats(text, suggestions=()):
             'paragraphs': 0,
             'avg_words_per_sentence': 0.0,
             'max_sentence_words': 0,
+            'long_sentences_gt15': 0,
+            'long_sentences_gt22': 0,
+            'long_sentence_pct_gt15': 0.0,
             'avg_word_len': 0.0,
             'long_words_gt12': 0,
             'long_word_pct_gt12': 0.0,
@@ -122,6 +125,8 @@ def text_stats(text, suggestions=()):
     cur_sent_words = 0
     n_sents = 0
     max_wps = 0
+    long_sent_gt15 = 0
+    long_sent_gt22 = 0
 
     for m in _WORD_RE.finditer(stripped):
         pos = m.start()
@@ -130,6 +135,10 @@ def text_stats(text, suggestions=()):
                 n_sents += 1
                 if cur_sent_words > max_wps:
                     max_wps = cur_sent_words
+                if cur_sent_words > 15:
+                    long_sent_gt15 += 1
+                    if cur_sent_words > 22:
+                        long_sent_gt22 += 1
                 cur_sent_words = 0
             bi += 1
         w = m.group(0)
@@ -147,6 +156,10 @@ def text_stats(text, suggestions=()):
         n_sents += 1
         if cur_sent_words > max_wps:
             max_wps = cur_sent_words
+        if cur_sent_words > 15:
+            long_sent_gt15 += 1
+            if cur_sent_words > 22:
+                long_sent_gt22 += 1
 
     paras = [p for p in _PARA_SPLIT_RE.split(stripped) if p.strip()]
     n_paras = len(paras)
@@ -154,6 +167,7 @@ def text_stats(text, suggestions=()):
     ttr = round(n_unique / n_words, 3) if n_words else 0.0
 
     avg_wps = round(n_words / n_sents, 1) if n_sents else 0.0
+    long_sent_pct_gt15 = round(long_sent_gt15 * 100.0 / n_sents, 1) if n_sents else 0.0
     avg_wlen = round(total_wlen / n_words, 1) if n_words else 0.0
     pct_gt12 = round(long_gt12 * 100.0 / n_words, 1) if n_words else 0.0
     lix = round(avg_wps + (long_gt6 * 100.0 / n_words), 1) if n_words else 0.0
@@ -176,6 +190,9 @@ def text_stats(text, suggestions=()):
         'paragraphs': n_paras,
         'avg_words_per_sentence': avg_wps,
         'max_sentence_words': max_wps,
+        'long_sentences_gt15': long_sent_gt15,
+        'long_sentences_gt22': long_sent_gt22,
+        'long_sentence_pct_gt15': long_sent_pct_gt15,
         'avg_word_len': avg_wlen,
         'long_words_gt12': long_gt12,
         'long_word_pct_gt12': pct_gt12,
@@ -196,6 +213,7 @@ def format_stats(stats):
     lines = [
         f'Sanat: {stats["words"]} | Virkkeet: {stats["sentences"]} | Kappaleet: {stats["paragraphs"]} | Lukuaika: ~{read_str}',
         f'Virke keskim.: {stats["avg_words_per_sentence"]} sanaa (pisin {stats["max_sentence_words"]})',
+        f'Pitkät virkkeet (>15 sanaa): {stats["long_sentences_gt15"]} ({stats["long_sentence_pct_gt15"]} %); >22 sanaa: {stats["long_sentences_gt22"]}',
         f'Sanan keskipituus: {stats["avg_word_len"]} merkkiä | Pitkät sanat (>12): {stats["long_word_pct_gt12"]} % | LIX: {stats["lix"]}',
         f'Sanasto: {stats["unique_words"]} uniikkia (vaihtelevuus {ttr_pct} %)',
         f'Havainnot: {stats["total_suggestions"]} (virhe: {sev["error"]}, varoitus: {sev["warning"]}, tyyli: {sev["style"]}, info: {sev["info"]})',

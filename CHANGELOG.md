@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Batch 8 rule expansions, interactive HTML workbench diff/accept-visible, and stats/`wiki_sweep.py` upgrades:**
+  - **Batch 8 rules (`punakyna/rules.py`, `punakyna/registry.py`, `docs/coverage-map.md`, `tests/test_batch8_rules.py`):**
+    Fixed `_NUM_HY_HINT` missing `'sien'` (`3 bittisien` → `3-bittisien`),
+    expanded `PERFECT_PASSIVE_PARTICIPLE` (60 → **78** Voikko-verified
+    strictly intransitive verbs, +18), and expanded `TYPO_SANAPARI` (62 → **86**
+    Voikko-accepted always-separate Kotus pairs, +24).
+  - **HTML workbench upgrades (`punakyna/report.py`, `tests/test_report_workbench.py`):**
+    Added bidirectional `<mark>` ↔ `.issue` click navigation, **Hyväksy
+    näkyvät** (`#pk-accept-visible`, accepts only currently filtered items),
+    and codepoint-safe inline diff view (**Vertaa muutoksia**, `<del>`/`<ins>`,
+    strictly `createElement`/`textContent`, zero `innerHTML`).
+  - **Stats & Wikipedia sweep (`punakyna/stats.py`, `scripts/wiki_sweep.py`, `tests/test_stats_wave8.py`):**
+    Added `long_sentences_gt15`, `long_sentences_gt22`, and
+    `long_sentence_pct_gt15` to `text_stats()` / `format_stats()`; added
+    `--json`, `--profile`, and `--samples` to `scripts/wiki_sweep.py`.
+  - **Wikipedia sweep (12 articles / 50,068 words):**
+    `PERFECT_PASSIVE_PARTICIPLE`, `TYPO_SANAPARI`, `TYPO_NUM_HYPHEN`: **1/1 true
+    positive** (`3,5 litraisella` → `3,5-litraisella`), **0 false positives**.
+
 - **Adapter `detect_repetition` parity, HTML workbench rule filter/search, and Bolt #8 (`rules.py` hot-path):**
   - **Adapter parity (`adapters/browser/native_host.py`, `adapters/libreoffice/xproofreader/punakyna_style_settings.py`, `tests/test_browser_adapter.py`, `tests/test_lo_features.py`):**
     Added `detect_repetition` (`STYLE_REPETITION`) validation and pass-through
