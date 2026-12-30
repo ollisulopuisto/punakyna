@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Wave 10: Batch 9 rules (100 apart + 17 joined + 90 verbs), `client.py` hardening, and workbench filter recovery:**
+  - **Batch 9 rules (`punakyna/rules.py`, `punakyna/registry.py`, `docs/coverage-map.md`, `tests/test_batch9_rules.py`):**
+    Expanded `_SANAPARI_JOIN` (5 → **17**, +12), `_SANAPARI_APART` (86 → **100**,
+    +14), and `PERFECT_PASSIVE_PARTICIPLE` / `_INTRANSITIVE_NUT` (78 → **90**,
+    +12). All entries verified with `libvoikko` and screened against Kotus
+    `~` variants / valid compound ambiguities.
+  - **Client hardening (`punakyna/client.py`, `tests/test_client_hardening.py`):**
+    Added `MAX_RESPONSE = 4 MiB` bounded reads (`_read_json()`) in `check()`
+    and `rules()`, and `_base_url()` IPv6 bracket formatting (`::1` →
+    `http://[::1]:<port>`).
+  - **HTML workbench filter recovery (`punakyna/report.py`, `tests/test_report_workbench.py`):**
+    Added `#pk-filter-count` (`Näytetään X / Y havaintoa`, `aria-live="polite"`)
+    and `#pk-no-matches` with **Näytä kaikki** (`#pk-reset-filters`) reset
+    button (hidden in `@media print`, zero `innerHTML`).
+
 - **Wave 9: HTML workbench long-sentence `.stats` chip, docs sync, `virkakieli` sweep, and Bolt #9 (`pipeline.py`):**
   - **HTML workbench `.stats` chip & docs sync (`punakyna/report.py`, `tests/test_report_workbench.py`, `docs/cli-and-api.md`, `TODO.md`):**
     Surfaced `long_sentences_gt15`, `long_sentence_pct_gt15`, and

@@ -55,6 +55,9 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 #pk-search { min-width: 11rem; flex: 1 1 11rem; max-width: 18rem; }
 #pk-rule-filter:focus, #pk-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .wb-shortcuts { font-size: .8rem; color: var(--muted); margin: 0 0 .85rem; }
+.wb-filter-count { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+.wb-no-matches { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; background: var(--card); border: 1px dashed var(--border); border-radius: 8px; padding: .9rem 1.1rem; margin: .5rem 0 .85rem; font-size: .9rem; color: var(--muted); }
+.wb-no-matches[hidden] { display: none; }
 .filter-btn { font: inherit; font-size: .86rem; padding: .28rem .75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
 .filter-btn:hover { border-color: var(--accent); }
 .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -82,7 +85,7 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 @media print {
   :root { --bg: #ffffff; --fg: #000000; --muted: #444444; --card: #ffffff; --border: #cccccc; --del-bg: #fee2e2; --del-fg: #7f1d1d; --ins-bg: #dcfce7; --ins-fg: #14532d; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; color: #000; background: #fff; }
-  .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note, .wb-shortcuts { display: none !important; }
+  .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note, .wb-shortcuts, .wb-filter-count, .wb-no-matches { display: none !important; }
   .stats, .doc, .issue { background: #fff; break-inside: avoid; }
   .issue.is-hidden { display: block; }
   .issue.is-focused { outline: none; }
@@ -99,6 +102,9 @@ _WORKBENCH_JS = """
   var btns = document.querySelectorAll('.filter-btn');
   var ruleSelect = document.getElementById('pk-rule-filter');
   var searchInput = document.getElementById('pk-search');
+  var filterCountEl = document.getElementById('pk-filter-count');
+  var noMatchesEl = document.getElementById('pk-no-matches');
+  var resetFiltersBtn = document.getElementById('pk-reset-filters');
   var issues = document.querySelectorAll('.issue');
   var marks = document.querySelectorAll('mark[data-sev]');
   var activeSev = 'all';
@@ -146,11 +152,14 @@ _WORKBENCH_JS = """
 
   function applyFilters() {
     var q = searchInput ? (searchInput.value || '').trim().toLowerCase() : '';
+    var visibleCount = 0;
     issues.forEach(function (el) {
       var sevOk = activeSev === 'all' || el.getAttribute('data-sev') === activeSev;
       var ruleOk = activeRule === 'all' || el.getAttribute('data-rule') === activeRule;
       var searchOk = !q || getSearchText(el).indexOf(q) !== -1;
-      el.classList.toggle('is-hidden', !(sevOk && ruleOk && searchOk));
+      var show = sevOk && ruleOk && searchOk;
+      if (show) visibleCount += 1;
+      el.classList.toggle('is-hidden', !show);
     });
     marks.forEach(function (m) {
       var mSevOk = activeSev === 'all' || m.getAttribute('data-sev') === activeSev;
@@ -162,6 +171,12 @@ _WORKBENCH_JS = """
         : ((m.textContent || '').toLowerCase().indexOf(q) !== -1));
       m.classList.toggle('is-dim', !(mSevOk && mRuleOk && mSearchOk));
     });
+    if (filterCountEl) {
+      filterCountEl.textContent = 'Näytetään ' + visibleCount + ' / ' + issues.length + ' havaintoa';
+    }
+    if (noMatchesEl) {
+      noMatchesEl.hidden = !(issues.length > 0 && visibleCount === 0);
+    }
     if (focusedIssueId !== null && issueById.has(focusedIssueId) &&
         issueById.get(focusedIssueId).classList.contains('is-hidden')) {
       setFocused(null);
@@ -198,6 +213,21 @@ _WORKBENCH_JS = """
         if (typeof searchInput.blur === 'function') searchInput.blur();
         if (typeof evt.preventDefault === 'function') evt.preventDefault();
       }
+    });
+  }
+
+  if (resetFiltersBtn) {
+    resetFiltersBtn.addEventListener('click', function () {
+      activeSev = 'all';
+      activeRule = 'all';
+      if (ruleSelect) ruleSelect.value = 'all';
+      if (searchInput) searchInput.value = '';
+      btns.forEach(function (b) {
+        var on = b.getAttribute('data-sev') === 'all';
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      applyFilters();
     });
   }
 
@@ -644,6 +674,7 @@ _WORKBENCH_JS = """
   });
 
   syncUI();
+  applyFilters();
 })();
 """
 
@@ -793,8 +824,13 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
         f'  <button type="button" class="filter-btn sev-info" data-sev="info" aria-pressed="false">Info ({sev["info"]})</button>\n'
         f'  <select id="pk-rule-filter" aria-label="Suodata säännön mukaan">{"".join(rule_opts)}</select>\n'
         '  <input type="search" id="pk-search" placeholder="Hae havainnoista..." aria-label="Hae havainnoista">\n'
+        f'  <span class="wb-filter-count" id="pk-filter-count" aria-live="polite">Näytetään {len(suggestions)} / {len(suggestions)} havaintoa</span>\n'
         '</div>\n'
-        '<div class="wb-shortcuts">Näppäimet: j/k seuraava/edellinen · a hyväksy · i ohita · / haku</div>'
+        '<div class="wb-shortcuts">Näppäimet: j/k seuraava/edellinen · a hyväksy · i ohita · / haku</div>\n'
+        '<div class="wb-no-matches" id="pk-no-matches" role="status" aria-live="polite" hidden>'
+        '<span>Ei osumia nykyisillä suodattimilla.</span> '
+        '<button type="button" class="wb-btn" id="pk-reset-filters">Näytä kaikki</button>'
+        '</div>'
     )
     accept_all_disabled = ' disabled' if replaceable_total == 0 else ''
     workbench_bar = (

@@ -1,5 +1,14 @@
 # TODO
 
+## 2026-12-30 (wave 9–10): Bolt #9, tilastosiru, `client.py`-kovennus, suodatinnollaus & erä 9
+
+- **Wave 9 (PR #84):** Bolt #9 `_fast_tokenize_sentence()` (`tok_readme` `−47,9 %`, `tok_dirty` `−61,1 %`, `check_readme_warm` `−16,5 %`, pariteetti `3ca0443`), HTML-raportin `Pitkät virkkeet (>15)` -siru, `docs/cli-and-api.md`-synkronointi sekä `virkakieli` Wikipedia-sweep (50 068 sanaa, 0 väärää hälytystä).
+- **Wave 10 (`feat/batch9-client-hardening-and-ux`, pinottu PR #84:n päälle):**
+  - **Erä 9 (`tests/test_batch9_rules.py`):** `_SANAPARI_JOIN` 5 → **17**, `_SANAPARI_APART` 86 → **100**, `PERFECT_PASSIVE_PARTICIPLE` 78 → **90** (kaikki Voikko- ja Kotus-varmennettuja).
+  - **`punakyna/client.py` (`tests/test_client_hardening.py`):** 4 MiB lukuraja (`_read_json()`) sekä IPv6 `::1` hakasulkumuotoilu (`_base_url()`).
+  - **HTML-muokkain (`punakyna/report.py`):** `#pk-filter-count` (`Näytetään X / Y havaintoa`) ja `#pk-no-matches` + **Näytä kaikki** (`#pk-reset-filters`).
+- Seuraavaksi: katso `voikko.suggest()` kylmäkäynnistyspullonkaula (~1,7 s `README.md`:ssä ~220 vierassanalle) sekä laajempi held-out-arviointiaineisto (`ROADMAP.md` 1).
+
 ## 2026-12-30 (wave 8): erä 8 -säännöt, HTML-työpenkin diff/**Hyväksy näkyvät**, pitkien virkkeiden tilastot & `wiki_sweep.py`
 
 - Tehty haaraan `feat/batch8-workbench-diff-and-stats` (pinottu wave 7:n päälle):

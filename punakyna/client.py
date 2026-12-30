@@ -21,7 +21,21 @@ _OPENER = urllib.request.build_opener(
     urllib.request.ProxyHandler({}), _NoRedirect)
 
 DEFAULT_PORT = 8377
+MAX_RESPONSE = 4 * 1024 * 1024
 LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1', '[::1]'))
+
+
+def _base_url(host, port):
+    if ':' in host and not host.startswith('['):
+        host = f'[{host}]'
+    return f'http://{host}:{port}'
+
+
+def _read_json(resp):
+    raw = resp.read(MAX_RESPONSE + 1)
+    if len(raw) > MAX_RESPONSE:
+        raise ValueError('liian suuri vastaus')
+    return json.loads(raw)
 
 
 def read_token(path=TOKEN_PATH):
@@ -61,12 +75,12 @@ def check(text, port=DEFAULT_PORT, host='127.0.0.1', token=None,
         body['include_fixed'] = True
     payload = json.dumps(body).encode('utf-8')
     req = urllib.request.Request(
-        f'http://{host}:{port}/check', data=payload,
+        f'{_base_url(host, port)}/check', data=payload,
         headers={'Content-Type': 'application/json',
                  'Authorization': f'Bearer {token}'})
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
-            data = json.loads(resp.read())
+            data = _read_json(resp)
             return data if (include_stats or include_fixed) else data['suggestions']
     except urllib.error.HTTPError:
         raise  # 4xx/5xx: palvelin vastasi - älä kaanna yhteysvirheeksi
@@ -80,10 +94,10 @@ def rules(port=DEFAULT_PORT, host='127.0.0.1', timeout=10):
     """Hae rekisteröityjen sääntöjen luettelo paikalliselta palvelimelta."""
     if host not in LOOPBACK_HOSTS:
         raise ValueError(f'kielletty osoite: {host!r} - vain loopback sallittu')
-    req = urllib.request.Request(f'http://{host}:{port}/rules')
+    req = urllib.request.Request(f'{_base_url(host, port)}/rules')
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
-            return json.loads(resp.read())['rules']
+            return _read_json(resp)['rules']
     except urllib.error.HTTPError:
         raise
     except OSError as e:
