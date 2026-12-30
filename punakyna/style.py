@@ -83,10 +83,24 @@ _SUORITTAA_VERB = {
 }
 _LIGHT_VERB_NOUN = {
     ('tehdä', 'päätös'): 'päättää', ('tehdä', 'päätöksen'): 'päättää',
+    ('tehdä', 'havainto'): 'havaita', ('tehdä', 'havainnon'): 'havaita',
+    ('tehdä', 'arvio'): 'arvioida', ('tehdä', 'arvion'): 'arvioida',
+    ('tehdä', 'muutos'): 'muuttaa', ('tehdä', 'muutoksen'): 'muuttaa',
+    ('tehdä', 'ehdotus'): 'ehdottaa', ('tehdä', 'ehdotuksen'): 'ehdottaa',
+    ('tehdä', 'päätelmä'): 'päätellä', ('tehdä', 'päätelmän'): 'päätellä',
     ('antaa', 'vastaus'): 'vastata', ('antaa', 'vastauksen'): 'vastata',
     ('antaa', 'suositus'): 'suositella', ('antaa', 'suosituksen'): 'suositella',
     ('antaa', 'hyväksyntä'): 'hyväksyä', ('antaa', 'hyväksynnän'): 'hyväksyä',
+    ('antaa', 'määräys'): 'määrätä', ('antaa', 'määräyksen'): 'määrätä',
+    ('antaa', 'lupa'): 'sallia', ('antaa', 'luvan'): 'sallia',
+    ('antaa', 'lausunto'): 'lausua', ('antaa', 'lausunnon'): 'lausua',
+    ('asettaa', 'tavoite'): 'tavoitella', ('asettaa', 'tavoitteen'): 'tavoitella',
+    ('toteuttaa', 'muutos'): 'muuttaa', ('toteuttaa', 'muutoksen'): 'muuttaa',
+    ('toteuttaa', 'uudistus'): 'uudistaa', ('toteuttaa', 'uudistuksen'): 'uudistaa',
+    ('toteuttaa', 'kysely'): 'kysyä', ('toteuttaa', 'kyselyn'): 'kysyä',
+    ('toteuttaa', 'selvitys'): 'selvittää', ('toteuttaa', 'selvityksen'): 'selvittää',
 }
+_LIGHT_VERB_NOUNS = frozenset(noun for _, noun in _LIGHT_VERB_NOUN)
 _OFFICIALESE_POSTP = {
     'puitteissa': 'Harkitse ilmauksen "puitteissa" korvaamista selkeämmällä ilmauksella (esim. "aikana", "avulla", "mukaan").',
     'toimesta': 'Harkitse paperisen "toimesta"-ilmauksen korvaamista aktiivilla (kuka tekee?).',
@@ -169,7 +183,7 @@ def check_style(sentence, offset, tokens, voikko, cache, profile):
             elif idx + 1 < len(words):
                 nlow = words[idx + 1].lower
                 direct = _SUORITTAA_VERB.get(nlow)
-                an = _analyze(voikko, tok.text, cache) if (direct or nlow in ('päätös', 'päätöksen', 'vastaus', 'vastauksen', 'suositus', 'suosituksen', 'hyväksyntä', 'hyväksynnän')) else ()
+                an = _analyze(voikko, tok.text, cache) if (direct or nlow in _LIGHT_VERB_NOUNS) else ()
                 if direct and any(a.get('CLASS') == 'teonsana' and a.get('BASEFORM') == 'suorittaa' for a in an):
                     nxt = words[idx + 1]
                     out.append(Suggestion('STYLE_OFFICIALESE', 'style', 'style',

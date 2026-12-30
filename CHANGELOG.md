@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Interactive HTML editing workbench, reproducible `scripts/bench.py`, and Verified Rules Batch 7 (78 total: 74 `verified`):**
+  - **Interactive offline HTML workbench (`punakyna/report.py`, `tests/test_report_workbench.py`):**
+    Upgraded `--html` output into a zero-dependency, XSS-safe editing workbench
+    with per-issue Accept/Ignore toggles, automatic overlap conflict disabling,
+    multi-replacement `<select>`, bulk **Hyväksy kaikki** / **Tyhjennä**,
+    codepoint-safe live preview (**Alkuperäinen** / **Korjattu teksti**, using
+    `Array.from(text)`), **Kopioi korjattu teksti** (Clipboard API +
+    `execCommand` fallback), **Lataa .txt**, and `j`/`k`/`a`/`i` keyboard
+    shortcuts.
+  - **Reproducible benchmark harness (`scripts/bench.py`, `tests/test_bench_script.py`):**
+    Addresses PR #79 review item #25 with machine/OS/CPU/Python/`libvoikko`/git-SHA
+    metadata, explicit `libvoikko` 1-slot paragraph cache flushing for cold runs,
+    interleaved rounds (median/IQR/min/max), deterministic corpora, repo `.md`
+    and 100 KB adversarial ReDoS inputs, `apply_fixes` scaling, and `--json`/`--quick`.
+  - **Batch 7 rules & officialese expansion (78 rules: 74 `verified`, 0 `chapter`, 4 `engine`; `tests/test_batch7_rules.py`):**
+    Added `TYPO_DOUBLE_DOT` (`warning`, `kolme-pistetta`) and `TYPO_UNIT_POWER`
+    (`style`, `lyhenteet-pisteettomat`), expanded `_DEC_UNITS` (`°F`, `$`, `£`),
+    and added 13 Kotus virkakieli `(verb, noun)` pairs to `STYLE_OFFICIALESE`
+    (with `_LIGHT_VERB_NOUNS` derived dynamically).
+  - **Wikipedia sweep (`scripts/wiki_sweep.py`, 12 articles / 50,068 words):**
+    Recent Wave 3–6 + PR #79 rules: 1/1 true positive (`TYPO_NUM_HYPHEN`:
+    `3,5 litraisella` → `3,5-litraisella`), 0 false positives. Batch 7 rules:
+    1/1 true positive (`TYPO_DOUBLE_DOT`: `ym..` → `ym.`), 0 false positives.
+
 - **Wave 4: Verified Rules Batch 6 (76 total: 72 `verified`), Bolt #6, CLI `--context`/`--max-issues`, string style presets:**
   - **Batch 6 rules & expansions (76 rules: 72 `verified`, 0 `chapter`, 4 `engine`; `tests/test_batch6_rules.py`):**
     - Added `STYLE_PERCENT_UNIT` (`2%-yksikköä` → `2 prosenttiyksikköä`,

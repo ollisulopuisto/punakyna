@@ -196,7 +196,7 @@ def test_get_rules_returns_all_registered_rules(monkeypatch):
     assert status == 200
     rules = body['rules']
     assert len(rules) == len(REGISTRY)
-    assert len(rules) == 76
+    assert len(rules) == 78
     expected_keys = {
         'id', 'category', 'layer', 'severity',
         'default_on', 'source_status', 'sources', 'summary',

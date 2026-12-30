@@ -184,7 +184,7 @@ _PLEONASM = (
 )
 _PLEONASM_TRIG = _fs('kuten muun siksi siinä siitä')
 _JOHTO_VERBS = 'sanoi|sanoo|kysyi|kysyy|vastasi|vastaa|totesi|toteaa|kertoi|kertoo|huomautti|huomauttaa|lisäsi|lisää|jatkoi|jatkaa|kommentoi|selitti|selittää|väitti|väittää|ilmoitti|ilmoittaa|tiedotti|kirjoitti|kirjoittaa|huudahti|lausahti|toisti|myönsi|myöntää|väiteli|arveli|arvioi|paalutti|pahoitteli|kiitti'
-_DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°C|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
+_DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°[CF]|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|\$|£|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
 _ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom', 'ks', 'vrt')
 
 _RE_ORD_BEFORE = re.compile(r'\d+\.\s*$')
@@ -202,6 +202,8 @@ _RE_PERCENT = re.compile(r'(?<![\w.,/%\-\u2212])([\u2212-]?\d+(?:,\d+)?)(%)(?!\w
 _RE_CURRENCY = re.compile(r'(?<![\w.,/-])(\d+(?:,\d+)?)([€$£])(?![\w])')
 _RE_CURRENCY_PRE = re.compile(r'(?<![\w.,/\-])([€£])[ \t\u00a0]?((?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?(?:[\u2013\-](?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?)?)(?![\w/\-]|,\d|\.\d)')
 _RE_UNIT_SP = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)(kg|mg|cm|mm|km|dl|cl|ml|ms|min|kW|MW|kHz|MHz|GHz|Hz|dB|°C|m²|m³|m2|m3|m|l|g|V)(?!\w)')
+_POWER_SUP = {'2': '\u00b2', '3': '\u00b3'}
+_RE_UNIT_POWER = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)[ \t\u00a0]*(cm|mm|km|dm|m)([23])(?!\w)')
 _RE_UNIT_NODOT = re.compile(r'(?<![\w.,/\-])(\d+(?:,\d+)?[ \t\u00a0]+)(kg|cm|mm|km|dl|cl|ml|kpl)\.(?=[ \t]+[a-zåäö]|[,;:)])')
 _RE_CLOCK_COLON = re.compile(r'\b(klo|kello) (\d{1,2}):(\d{2})(?![\d:])', re.I)
 _RE_CLOCK_ZERO = re.compile(r'\b(klo|kello) (0\d)(?:\.(\d{2}))?(?![\d:,]|\.\d)', re.I)
@@ -223,6 +225,7 @@ _RE_ID_SUF = re.compile(r'-(numero|tunnus|nro|koodi)$')
 _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{2}[:.]\d{2})')
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
 _RE_ELLIPSIS_DOTS = re.compile(r'(?<!\.)\.{4,5}(?!\.)')
+_RE_DOUBLE_DOT = re.compile(r'(?<![./\\\[({<])\.\.(?![./\\\]}>])')
 _RE_BLANK_BEFORE = re.compile(r'[:_]\s*$')
 _RE_COLON_SP = re.compile(r'(?<![\w/:])([a-zåäö]{3,}):([a-zåäö]{3,}(?:-[a-zåäö]+)*)(?![\w/:])')
 _CSS_PSEUDO = _fs('focus hover active visited checked disabled enabled empty root before after first last valid invalid target required optional placeholder selection link focus-visible focus-within')
@@ -779,6 +782,13 @@ def _check_fulltext_typo(text, offset, has_digit):
                            'Kolme pistettä merkitään tarkalleen kolmella pisteellä ("…"), ei neljällä tai useammalla.', ['\u2026'])
                 for m in _RE_ELLIPSIS_DOTS.finditer(text)
                 if not _RE_BLANK_BEFORE.search(text[:m.start()])]
+    if '..' in text:
+        out += [Suggestion('TYPO_DOUBLE_DOT', 'style', 'warning', offset + m.start(), offset + m.end(),
+                           'Kahden pisteen sijaan käytetään yhtä pistettä (".") tai kolmea pistettä ("…").', ['.'])
+                for m in _RE_DOUBLE_DOT.finditer(text)
+                if not _url_or_email(text, m.start(), m.end())
+                and not _RE_BLANK_BEFORE.search(text[:m.start()])
+                and not (m.start() > 0 and text[m.start() - 1].isalnum() and m.end() < len(text) and text[m.end()].isalnum())]
     if ':' in text:
         out += [Suggestion('TYPO_COLON_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
                            f'Kaksoispisteen jälkeen tulee välilyönti ("{m.group(1)}: {m.group(2)}").',
@@ -919,6 +929,12 @@ def check_typography(sent_text, offset, clock=False):
                                [f'{m.group(1)}\u00a0{m.group(2)}:{m.group(3)}'])
                     for m in _RE_UNIT_CASE_COLON.finditer(sent_text)]
         out += [Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(), f'Numeron ja mittayksikön väliin tulee välilyönti ("{m.group(1)} {m.group(2)}").', [f'{m.group(1)}\u00a0{m.group(2)}']) for m in _RE_UNIT_SP.finditer(sent_text)]
+        if 'm' in sent_text and ('2' in sent_text or '3' in sent_text):
+            out += [Suggestion('TYPO_UNIT_POWER', 'style', 'style', offset + m.start(), offset + m.end(),
+                               f'Potenssiyksikkö merkitään yläindeksillä ("{m.group(1)}\u00a0{m.group(2)}{_POWER_SUP[m.group(3)]}").',
+                               [f'{m.group(1)}\u00a0{m.group(2)}{_POWER_SUP[m.group(3)]}'])
+                    for m in _RE_UNIT_POWER.finditer(sent_text)
+                    if not _url_or_email(sent_text, m.start(), m.end())]
         if any(k in low for k in _NUM_HY_HINT):
             for m in _RE_NUM_HY.finditer(sent_text):
                 if m.group(1) is not None:
