@@ -86,15 +86,23 @@ Muotojen yksityiskohdat:
 - **`--html` (interaktiivinen muokkaustyöpenkki)**: tuottaa täysin
   offline-toimivan HTML-raportin ilman ulkoisia riippuvuuksia:
   - **Hyväksy / Ohita** -painikkeet joka havainnolle (usean ehdotuksen
-    tapauksessa pudotusvalikko), sekä **Hyväksy kaikki** ja **Tyhjennä**.
+    tapauksessa pudotusvalikko), sekä **Hyväksy kaikki**, **Hyväksy näkyvät**
+    (hyväksyy vain suodatettuina näkyvät, ristiriidattomat havainnot) ja
+    **Tyhjennä**.
   - **Päällekkäisyyssuoja**: jo hyväksytyn korjauksen kanssa päällekkäisen
     havainnon Hyväksy-painike lukitaan automaattisesti.
-  - **Reaaliaikainen esikatselu**: vaihda **Alkuperäinen** ja
-    **Korjattu teksti** -näkymien välillä hyväksyntöjen päivittyessä heti.
+  - **Reaaliaikainen esikatselu ja diff**: vaihda **Alkuperäinen**,
+    **Korjattu teksti** ja **Vertaa muutoksia** (inline `<del>`/`<ins>`-diff)
+    -näkymien välillä hyväksyntöjen päivittyessä heti.
+  - **Suodatus, haku ja navigointi**: vakavuuspainikkeet,
+    yleisyysjärjestetty sääntövalikko (`#pk-rule-filter`), live-haku
+    (`#pk-search`) sekä klikattava kaksisuuntainen `<mark>` ↔ `.issue`
+    -navigointi.
   - **Kopiointi ja vienti**: **Kopioi korjattu teksti** leikepöydälle ja
     **Lataa .txt** (`korjattu.txt`).
   - **Näppäinoikotiet**: `j` (seuraava havainto), `k` (edellinen havainto),
-    `a` (hyväksy/peru valittu havainto), `i` (ohita/palauta valittu havainto).
+    `a` (hyväksy/peru valittu havainto), `i` (ohita/palauta valittu havainto),
+    `/` (kohdista hakuun), `Escape` (tyhjennä ja poistu hausta).
 
 ### Tarkistustasot, suodatus ja Markdown
 
@@ -264,9 +272,10 @@ Jokainen `suggestions`-alkio sisältää kentät `rule`, `category`, `severity`,
 Kun `include_stats` on `true` (tai CLI:ssä `--stats`), `stats`-olio sisältää
 kentät: `chars`, `chars_no_spaces`, `words`, `unique_words`,
 `type_token_ratio`, `sentences`, `paragraphs`, `avg_words_per_sentence`,
-`max_sentence_words`, `avg_word_len`, `long_words_gt12`, `long_word_pct_gt12`,
-`lix`, `reading_time_sec`, `total_suggestions`, `counts_by_severity` ja
-`counts_by_rule`.
+`max_sentence_words`, `long_sentences_gt15`, `long_sentences_gt22`,
+`long_sentence_pct_gt15`, `avg_word_len`, `long_words_gt12`,
+`long_word_pct_gt12`, `lix`, `reading_time_sec`, `total_suggestions`,
+`counts_by_severity` ja `counts_by_rule`.
 
 ### Rajoitukset ja HTTP-virhekoodit
 

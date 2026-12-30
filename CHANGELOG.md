@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Wave 9: HTML workbench long-sentence `.stats` chip, docs sync, `virkakieli` sweep, and Bolt #9 (`pipeline.py`):**
+  - **HTML workbench `.stats` chip & docs sync (`punakyna/report.py`, `tests/test_report_workbench.py`, `docs/cli-and-api.md`, `TODO.md`):**
+    Surfaced `long_sentences_gt15`, `long_sentence_pct_gt15`, and
+    `long_sentences_gt22` inside `.stats`, and documented Wave 8 workbench
+    controls (**Hyväksy näkyvät**, **Vertaa muutoksia** diff, `#pk-rule-filter`,
+    `#pk-search`, clickable `<mark>` ↔ `.issue`) and new `stats` JSON fields.
+  - **`virkakieli` Wikipedia sweep (`scripts/wiki_sweep.py --profile virkakieli --json`, 12 articles / 50,068 words):**
+    **0 hits / 0 false positives** across `ABBR_SS_VV`, `STYLE_ABBR_KTS`,
+    `STYLE_ETTA_QUESTION`, `STYLE_JA_TAI`, `STYLE_OFFICIALESE`,
+    `STYLE_PERCENT_UNIT`, and `STYLE_PLEONASM`.
+  - **⚡ Bolt #9 (`punakyna/pipeline.py`, `tests/test_pipeline_perf.py`, `.jules/bolt.md`):**
+    Added `_fast_tokenize_sentence()` (pure-Python compiled regex fast path for
+    the safe ASCII/Finnish subset, skipping `.lower()` on non-WORD tokens)
+    when `voikko is None`, falling back to `voikko.tokens()` on tricky Unicode
+    or punctuation sequences. 11-round single-process interleaved A/B vs
+    `3ca0443` (M1 Max, Python 3.13.11, `libvoikko 4.3.3`): `tok_readme`
+    `19.36 → 10.08 ms` (`−47.9%`, `1.92×`), `tok_dirty` `3.97 → 1.54 ms`
+    (`−61.1%`, `2.57×`), `check_readme_warm` `132.07 → 110.28 ms` (`−16.5%`,
+    `1.20×`), `check_dirty_warm` `30.88 → 27.96 ms` (`−9.4%`, `1.10×`). Parity
+    pinned to commit `3ca0443` plus frozen golden sanity checks.
+
 - **Batch 8 rule expansions, interactive HTML workbench diff/accept-visible, and stats/`wiki_sweep.py` upgrades:**
   - **Batch 8 rules (`punakyna/rules.py`, `punakyna/registry.py`, `docs/coverage-map.md`, `tests/test_batch8_rules.py`):**
     Fixed `_NUM_HY_HINT` missing `'sien'` (`3 bittisien` → `3-bittisien`),
