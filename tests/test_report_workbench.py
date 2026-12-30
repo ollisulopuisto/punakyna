@@ -987,3 +987,319 @@ def test_rule_filter_and_live_search_js_behavior():
     run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
     assert run.returncode == 0, f'Filter/search JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
     assert run.stdout.strip() == 'OK'
+
+
+def test_new_workbench_ux_markup_and_css():
+    text = '😀 Ostin 10kg omenaa.'
+    suggs = [Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', 8, 12, 'Lisää väli', ['10 kg'])]
+    html_out = render_html_report(text, suggs, title='UX-parannukset')
+
+    # Toolbar buttons & view IDs
+    assert 'id="pk-accept-visible"' in html_out
+    assert 'Hyväksy näkyvät' in html_out
+    assert 'id="pk-view-orig"' in html_out
+    assert 'id="pk-view-fixed"' in html_out
+    assert 'id="pk-view-diff"' in html_out
+    assert 'Vertaa muutoksia' in html_out
+    assert 'id="pk-doc-diff"' in html_out
+    assert re.search(r'<div[^>]*id="pk-doc-diff"[^>]*\bhidden\b', html_out)
+
+    # Disabled when no replaceable suggestions exist
+    empty_html = render_html_report('Puhdas.', [], title='Tyhjä')
+    assert re.search(r'id="pk-accept-visible"[^>]*\bdisabled\b', empty_html)
+
+    # <mark> uses cursor: pointer for bidirectional navigation
+    assert re.search(r'mark\s*\{[^}]*cursor:\s*pointer', html_out)
+
+    # Light/dark + print CSS for diff elements
+    assert 'del.wb-del' in html_out
+    assert 'ins.wb-ins' in html_out
+    print_css = _extract_print_css(html_out)
+    assert '.wb-bar' in print_css
+    assert 'del.wb-del' in print_css
+    assert 'ins.wb-ins' in print_css
+
+    # Strictly zero innerHTML
+    assert 'innerHTML' not in _extract_js(html_out)
+
+
+def test_bidirectional_mark_click_accept_visible_and_diff_js():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node puuttuu')
+
+    text = '😀🚀 10kg ja huono <b>x</b> sekä 20kg.'
+    suggs = [
+        Suggestion('R_LOW', 'style', 'warning', text.index('10kg'), text.index('10kg') + 4, 'alempi', ['10  kg']),
+        Suggestion('R_HIGH', 'typo', 'error', text.index('10kg'), text.index('10kg') + 4, 'korkeampi', ['10 kg']),
+        Suggestion('R_STYLE', 'style', 'style', text.index('huono'), text.index('huono') + 5, 'tyyli', ['heikko', 'kehno']),
+        Suggestion('R_XSS', 'typo', 'warning', text.index('<b>x</b>'), text.index('<b>x</b>') + 8, 'xss', ['<img src=x>']),
+        Suggestion('R_INFO', 'style', 'info', text.index('20kg'), text.index('20kg') + 4, 'info', []),
+        Suggestion('R_DEL', 'typo', 'warning', text.index('20kg'), text.index('20kg') + 4, 'poisto', ['']),
+    ]
+    html_out = render_html_report(text, suggs, title='Diff-ja-nav')
+    raw_json, _ = _extract_json_payload(html_out)
+    js = _extract_js(html_out)
+
+    chk = subprocess.run([node, '--check'], input=js, text=True, capture_output=True)
+    assert chk.returncode == 0, f'JS syntax error:\n{chk.stderr}'
+
+    harness = textwrap.dedent(
+        f"""
+        const assert = require('assert');
+        const RAW_JSON = {json.dumps(raw_json)};
+
+        function makeClassList(initial = []) {{
+          const s = new Set(initial.filter(Boolean));
+          return {{
+            add: (...xs) => xs.forEach((x) => s.add(x)),
+            remove: (...xs) => xs.forEach((x) => s.delete(x)),
+            contains: (x) => s.has(x),
+            toggle: (x, force) => {{
+              if (force === undefined) {{
+                if (s.has(x)) {{ s.delete(x); return false; }}
+                s.add(x); return true;
+              }}
+              if (force) s.add(x); else s.delete(x);
+              return Boolean(force);
+            }},
+            toArray: () => Array.from(s),
+          }};
+        }}
+
+        function makeTextNode(text) {{
+          return {{ nodeType: 3, textContent: String(text) }};
+        }}
+
+        function makeEl(tag, attrs = {{}}, classes = []) {{
+          const listeners = {{}};
+          const map = {{ ...attrs }};
+          let _classList = makeClassList(classes);
+          const el = {{
+            nodeType: 1,
+            tagName: tag.toUpperCase(),
+            attrs: map,
+            classList: _classList,
+            textContent: '',
+            value: attrs.value !== undefined ? attrs.value : '0',
+            disabled: false,
+            hidden: false,
+            focused: false,
+            scrollCalls: [],
+            style: {{}},
+            isContentEditable: false,
+            children: [],
+            get firstChild() {{ return this.children.length > 0 ? this.children[0] : null; }},
+            get className() {{ return _classList.toArray().join(' '); }},
+            set className(v) {{ _classList = makeClassList(String(v).split(/\\s+/)); this.classList = _classList; }},
+            getAttribute: (k) => (k in map ? map[k] : null),
+            setAttribute: (k, v) => {{ map[k] = String(v); }},
+            removeAttribute: (k) => {{ delete map[k]; }},
+            addEventListener: (ev, fn) => {{ (listeners[ev] ||= []).push(fn); }},
+            dispatch: (ev, evtObj = {{}}) => {{
+              const e = {{
+                target: el,
+                preventDefault() {{ this.defaultPrevented = true; }},
+                ...evtObj,
+              }};
+              (listeners[ev] || []).forEach((fn) => fn(e));
+              return e;
+            }},
+            click() {{ if (!this.disabled) this.dispatch('click'); }},
+            focus() {{ this.focused = true; document.activeElement = this; }},
+            scrollIntoView(opts) {{ this.scrollCalls.push(opts); }},
+            appendChild(c) {{ this.children.push(c); return c; }},
+            removeChild(c) {{ this.children = this.children.filter((x) => x !== c); return c; }},
+            select() {{}},
+            closest(sel) {{
+              if (sel === '[contenteditable="true"]' && this.isContentEditable) return this;
+              return null;
+            }},
+          }};
+          return el;
+        }}
+
+        const pkData = makeEl('script', {{ id: 'pk-data', type: 'application/json' }});
+        pkData.textContent = RAW_JSON;
+        const counter = makeEl('span', {{ id: 'pk-counter' }});
+        const status = makeEl('span', {{ id: 'pk-status' }});
+        const acceptAllBtn = makeEl('button', {{ id: 'pk-accept-all' }});
+        const acceptVisibleBtn = makeEl('button', {{ id: 'pk-accept-visible' }});
+        const clearAllBtn = makeEl('button', {{ id: 'pk-clear-all' }});
+        const docOriginal = makeEl('div', {{ id: 'pk-doc-original' }}, ['doc']);
+        const docFixed = makeEl('div', {{ id: 'pk-doc-fixed' }}, ['doc', 'doc-fixed']);
+        docFixed.hidden = true;
+        const docDiff = makeEl('div', {{ id: 'pk-doc-diff' }}, ['doc', 'doc-diff']);
+        docDiff.hidden = true;
+
+        const viewOrigBtn = makeEl('button', {{ id: 'pk-view-orig', 'data-view': 'original', 'aria-pressed': 'true' }}, ['wb-view-btn', 'active']);
+        const viewFixedBtn = makeEl('button', {{ id: 'pk-view-fixed', 'data-view': 'fixed', 'aria-pressed': 'false' }}, ['wb-view-btn']);
+        const viewDiffBtn = makeEl('button', {{ id: 'pk-view-diff', 'data-view': 'diff', 'aria-pressed': 'false' }}, ['wb-view-btn']);
+
+        const filterAll = makeEl('button', {{ 'data-sev': 'all', 'aria-pressed': 'true' }}, ['filter-btn', 'active']);
+        const filterErr = makeEl('button', {{ 'data-sev': 'error', 'aria-pressed': 'false' }}, ['filter-btn', 'sev-error']);
+        const filterWarn = makeEl('button', {{ 'data-sev': 'warning', 'aria-pressed': 'false' }}, ['filter-btn', 'sev-warning']);
+        const filterStyle = makeEl('button', {{ 'data-sev': 'style', 'aria-pressed': 'false' }}, ['filter-btn', 'sev-style']);
+
+        const issueEls = [
+          makeEl('div', {{ 'data-sev': 'warning', 'data-issue-id': '1' }}, ['issue', 'sev-warning']),
+          makeEl('div', {{ 'data-sev': 'error', 'data-issue-id': '2' }}, ['issue', 'sev-error']),
+          makeEl('div', {{ 'data-sev': 'style', 'data-issue-id': '3' }}, ['issue', 'sev-style']),
+          makeEl('div', {{ 'data-sev': 'warning', 'data-issue-id': '4' }}, ['issue', 'sev-warning']),
+          makeEl('div', {{ 'data-sev': 'info', 'data-issue-id': '5' }}, ['issue', 'sev-info']),
+          makeEl('div', {{ 'data-sev': 'warning', 'data-issue-id': '6' }}, ['issue', 'sev-warning']),
+        ];
+        const acceptBtns = [1, 2, 3, 4, 6].map((id) =>
+          makeEl('button', {{ 'data-action': 'accept', 'data-issue-id': String(id), 'aria-pressed': 'false' }}, ['wb-btn', 'wb-accept'])
+        );
+        const ignoreBtns = [1, 2, 3, 4, 5, 6].map((id) =>
+          makeEl('button', {{ 'data-action': 'ignore', 'data-issue-id': String(id), 'aria-pressed': 'false' }}, ['wb-btn', 'wb-ignore'])
+        );
+        const replSelect3 = makeEl('select', {{ 'data-issue-id': '3', value: '0' }}, ['wb-repl-select']);
+        const marks = [
+          makeEl('mark', {{ id: 'pk-issue-2', 'data-sev': 'error', 'data-idx': '2' }}, ['sev-error']),
+          makeEl('mark', {{ id: 'pk-issue-3', 'data-sev': 'style', 'data-idx': '3' }}, ['sev-style']),
+          makeEl('mark', {{ id: 'pk-issue-4', 'data-sev': 'warning', 'data-idx': '4' }}, ['sev-warning']),
+          makeEl('mark', {{ id: 'pk-issue-6', 'data-sev': 'warning', 'data-idx': '6' }}, ['sev-warning']),
+        ];
+
+        const byId = {{
+          'pk-data': pkData,
+          'pk-counter': counter,
+          'pk-status': status,
+          'pk-accept-all': acceptAllBtn,
+          'pk-accept-visible': acceptVisibleBtn,
+          'pk-clear-all': clearAllBtn,
+          'pk-doc-original': docOriginal,
+          'pk-doc-fixed': docFixed,
+          'pk-doc-diff': docDiff,
+          'pk-view-orig': viewOrigBtn,
+          'pk-view-fixed': viewFixedBtn,
+          'pk-view-diff': viewDiffBtn,
+          'pk-issue-2': marks[0],
+          'pk-issue-3': marks[1],
+          'pk-issue-4': marks[2],
+          'pk-issue-6': marks[3],
+        }};
+
+        const body = makeEl('body');
+        global.document = {{
+          activeElement: body,
+          body,
+          getElementById: (id) => byId[id] || null,
+          createElement: (tag) => makeEl(tag),
+          createTextNode: (t) => makeTextNode(t),
+          addEventListener: () => {{}},
+          querySelectorAll: (sel) => {{
+            if (sel === '.filter-btn') return [filterAll, filterErr, filterWarn, filterStyle];
+            if (sel === '.issue') return issueEls;
+            if (sel === 'mark[data-sev]') return marks;
+            if (sel === '.wb-accept') return acceptBtns;
+            if (sel === '.wb-ignore') return ignoreBtns;
+            if (sel === '.wb-repl-select') return [replSelect3];
+            if (sel === '.wb-view-btn') return [viewOrigBtn, viewFixedBtn, viewDiffBtn];
+            return [];
+          }},
+        }};
+
+        {js}
+
+        // 1. Bidirectional <mark> -> .issue navigation
+        marks[1].click(); // data-idx="3"
+        assert.strictEqual(issueEls[2].classList.contains('is-focused'), true);
+        assert.strictEqual(issueEls[2].focused, true);
+        assert.deepStrictEqual(issueEls[2].scrollCalls, [{{ behavior: 'smooth', block: 'center' }}]);
+
+        marks[0].click(); // data-idx="2" moves focus away from issue 3
+        assert.strictEqual(issueEls[2].classList.contains('is-focused'), false);
+        assert.strictEqual(issueEls[1].classList.contains('is-focused'), true);
+        assert.deepStrictEqual(issueEls[1].scrollCalls, [{{ behavior: 'smooth', block: 'center' }}]);
+
+        // Clicking a mark whose issue is hidden does NOT focus it
+        filterWarn.click();
+        marks[0].click(); // issue 2 is hidden under warning filter
+        assert.strictEqual(issueEls[1].classList.contains('is-focused'), false);
+
+        // 2. "Hyväksy näkyvät": accepts only visible warnings (1, 4, 6), not error (2) or style (3)
+        assert.strictEqual(acceptVisibleBtn.disabled, false);
+        acceptVisibleBtn.click();
+        assert.strictEqual(counter.textContent, 'Hyväksytty 3 / 5 · Ohitettu 0');
+        assert.strictEqual(acceptBtns[0].getAttribute('aria-pressed'), 'true'); // id=1
+        assert.strictEqual(acceptBtns[1].getAttribute('aria-pressed'), 'false'); // id=2 hidden error
+        assert.strictEqual(acceptBtns[2].getAttribute('aria-pressed'), 'false'); // id=3 hidden style
+        assert.strictEqual(acceptBtns[3].getAttribute('aria-pressed'), 'true'); // id=4
+        assert.strictEqual(acceptBtns[4].getAttribute('aria-pressed'), 'true'); // id=6
+        assert.strictEqual(acceptVisibleBtn.disabled, true);
+
+        // Relax to all -> id=3 still visible & non-conflicting so button re-enables
+        filterAll.click();
+        assert.strictEqual(acceptVisibleBtn.disabled, false);
+        acceptVisibleBtn.click(); // adds id=3 WITHOUT clearing 1,4,6 and skips conflicting id=2
+        assert.strictEqual(counter.textContent, 'Hyväksytty 4 / 5 · Ohitettu 0');
+        assert.strictEqual(acceptBtns[0].getAttribute('aria-pressed'), 'true'); // id=1 kept
+        assert.strictEqual(acceptBtns[1].disabled, true); // id=2 conflicts with id=1
+        assert.strictEqual(acceptBtns[2].getAttribute('aria-pressed'), 'true'); // id=3 added
+        assert.strictEqual(acceptVisibleBtn.disabled, true);
+
+        // 3. Inline diff view using strictly text nodes, <del class="wb-del">, <ins class="wb-ins">
+        viewDiffBtn.click();
+        assert.strictEqual(docOriginal.hidden, true);
+        assert.strictEqual(docFixed.hidden, true);
+        assert.strictEqual(docDiff.hidden, false);
+        assert.strictEqual(viewDiffBtn.classList.contains('active'), true);
+        assert.strictEqual(viewDiffBtn.getAttribute('aria-pressed'), 'true');
+        assert.strictEqual(viewOrigBtn.getAttribute('aria-pressed'), 'false');
+        assert.strictEqual(viewFixedBtn.getAttribute('aria-pressed'), 'false');
+
+        // Change replacement of id=3 while diff is visible -> live update
+        replSelect3.value = '1';
+        replSelect3.dispatch('change');
+
+        const summary = docDiff.children.map((n) =>
+          n.nodeType === 3
+            ? {{ t: 'text', v: n.textContent }}
+            : {{ t: n.tagName.toLowerCase(), cls: n.className, v: n.textContent }}
+        );
+        assert.deepStrictEqual(summary, [
+          {{ t: 'text', v: '😀🚀 ' }},
+          {{ t: 'del', cls: 'wb-del', v: '10kg' }},
+          {{ t: 'ins', cls: 'wb-ins', v: '10  kg' }},
+          {{ t: 'text', v: ' ja ' }},
+          {{ t: 'del', cls: 'wb-del', v: 'huono' }},
+          {{ t: 'ins', cls: 'wb-ins', v: 'kehno' }},
+          {{ t: 'text', v: ' ' }},
+          {{ t: 'del', cls: 'wb-del', v: '<b>x</b>' }},
+          {{ t: 'ins', cls: 'wb-ins', v: '<img src=x>' }},
+          {{ t: 'text', v: ' sekä ' }},
+          {{ t: 'del', cls: 'wb-del', v: '20kg' }},
+          {{ t: 'text', v: '.' }},
+        ]);
+
+        // Clearing resets diff to plain original text node
+        clearAllBtn.click();
+        assert.strictEqual(docDiff.children.length, 1);
+        assert.strictEqual(docDiff.children[0].nodeType, 3);
+        assert.strictEqual(docDiff.children[0].textContent, '😀🚀 10kg ja huono <b>x</b> sekä 20kg.');
+
+        // Ignoring all visible items under a filter disables #pk-accept-visible
+        filterStyle.click();
+        assert.strictEqual(acceptVisibleBtn.disabled, false);
+        ignoreBtns[2].click(); // ignore id=3
+        assert.strictEqual(acceptVisibleBtn.disabled, true);
+
+        // Switching back to original and fixed hides diff
+        viewFixedBtn.click();
+        assert.strictEqual(docDiff.hidden, true);
+        assert.strictEqual(docFixed.hidden, false);
+        viewOrigBtn.click();
+        assert.strictEqual(docDiff.hidden, true);
+        assert.strictEqual(docFixed.hidden, true);
+        assert.strictEqual(docOriginal.hidden, false);
+
+        console.log('OK');
+        """
+    )
+
+    run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
+    assert run.returncode == 0, f'New UX JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
+    assert run.stdout.strip() == 'OK'
