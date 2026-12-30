@@ -38,7 +38,7 @@ def preset_for_profile(profile):
 
 def build_profile(preset='custom', *, prefer_active=None, narrator=None,
                   reader=None, max_sentence_words=None, officialese=None,
-                  base=None):
+                  detect_repetition=None, base=None):
     """Build a validated StyleProfile from a preset and/or explicit overrides."""
     from punakyna.style import StyleProfile
     if preset in PRESETS:
@@ -53,13 +53,16 @@ def build_profile(preset='custom', *, prefer_active=None, narrator=None,
         reader=current.reader if reader is None else reader,
         max_sentence_words=current.max_sentence_words if max_sentence_words is None else int(max_sentence_words),
         officialese=current.officialese if officialese is None else bool(officialese),
+        detect_repetition=(current.detect_repetition if detect_repetition is None
+                           else bool(detect_repetition)),
     )
     profile.validate()
     return profile
 
 
 def resolve_dialog_profile(initial_profile, selected_preset, *, prefer_active,
-                           narrator, reader, max_sentence_words, officialese):
+                           narrator, reader, max_sentence_words, officialese,
+                           detect_repetition=None):
     """Resolve dialog submission: switching preset applies preset defaults."""
     if selected_preset in PRESETS and selected_preset != preset_for_profile(initial_profile):
         return build_profile(selected_preset, narrator=narrator, reader=reader)
@@ -70,6 +73,7 @@ def resolve_dialog_profile(initial_profile, selected_preset, *, prefer_active,
         reader=reader,
         max_sentence_words=max_sentence_words,
         officialese=officialese,
+        detect_repetition=detect_repetition,
     )
 
 
@@ -92,7 +96,7 @@ class StyleSettings(unohelper.Base, XJob, XServiceInfo):
         initial_preset = preset_for_profile(profile)
         model = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialogModel', self.ctx)
         model.Width = 275
-        model.Height = 258
+        model.Height = 275
         model.Title = 'Punakynä: tyylivinkit'
         def add(kind, name, x, y, w, h, **props):
             item = model.createInstance('com.sun.star.awt.UnoControl' + kind + 'Model')
@@ -113,25 +117,28 @@ class StyleSettings(unohelper.Base, XJob, XServiceInfo):
         officialese = add('CheckBox', 'officialese', 8, 85, 258, 14,
                           Label='Vältä virkakieltä / paperi-ilmauksia (suorittaa + teonnimi jne.)',
                           State=int(profile.officialese))
-        add('FixedText', 'max_words_label', 8, 105, 185, 12,
+        detect_repetition = add('CheckBox', 'detect_repetition', 8, 102, 258, 14,
+                                Label='Huomauta toistuvista virkkeiden aluista (3+ peräkkäin)',
+                                State=int(profile.detect_repetition))
+        add('FixedText', 'max_words_label', 8, 122, 185, 12,
             Label='Virkkeen enimmäispituus (sanaa, 0 = pois):')
-        max_words = add('NumericField', 'max_words', 198, 103, 65, 14,
+        max_words = add('NumericField', 'max_words', 198, 120, 65, 14,
                         DecimalAccuracy=0, ValueMin=0, ValueMax=200,
                         Value=float(profile.max_sentence_words), Spin=True)
-        add('FixedText', 'narrator_label', 8, 125, 255, 12, Label='Kertoja: minä- ja me-muodon johdonmukaisuus')
-        narrator = add('ListBox', 'narrator', 8, 138, 255, 14,
+        add('FixedText', 'narrator_label', 8, 142, 255, 12, Label='Kertoja: minä- ja me-muodon johdonmukaisuus')
+        narrator = add('ListBox', 'narrator', 8, 155, 255, 14,
                        StringItemList=('Ei valintaa', 'minä', 'me'), Dropdown=True,
                        SelectedItems=(NARRATORS.index(profile.narrator),))
-        add('FixedText', 'reader_label', 8, 159, 255, 12, Label='Lukijan puhuttelu: sinä- ja te-muodon johdonmukaisuus')
-        reader = add('ListBox', 'reader', 8, 172, 255, 14,
+        add('FixedText', 'reader_label', 8, 176, 255, 12, Label='Lukijan puhuttelu: sinä- ja te-muodon johdonmukaisuus')
+        reader = add('ListBox', 'reader', 8, 189, 255, 14,
                      StringItemList=('Ei valintaa', 'sinä', 'te (monikko tai teitittely)'), Dropdown=True,
                      SelectedItems=(READERS.index(profile.reader),))
-        add('FixedText', 'limits', 8, 193, 258, 22,
+        add('FixedText', 'limits', 8, 210, 258, 22,
             Label='Monitulkintaiset muodot ja lainaukset ohitetaan. Näkökulman vaihto voi olla tarkoituksellinen.', MultiLine=True)
-        add('FixedText', 'refresh', 8, 218, 258, 19,
+        add('FixedText', 'refresh', 8, 235, 258, 19,
             Label='Asetus tulee voimaan seuraavissa tarkistuksissa. Tarkista aiempi teksti avaamalla asiakirja uudelleen.', MultiLine=True)
-        add('Button', 'cancel', 143, 239, 58, 15, Label='Peruuta', PushButtonType=2)
-        add('Button', 'save', 207, 239, 58, 15, Label='Tallenna', PushButtonType=1, DefaultButton=True)
+        add('Button', 'cancel', 143, 256, 58, 15, Label='Peruuta', PushButtonType=2)
+        add('Button', 'save', 207, 256, 58, 15, Label='Tallenna', PushButtonType=1, DefaultButton=True)
         dialog = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialog', self.ctx)
         dialog.setModel(model)
         toolkit = sm.createInstanceWithContext('com.sun.star.awt.Toolkit', self.ctx)
@@ -147,6 +154,7 @@ class StyleSettings(unohelper.Base, XJob, XServiceInfo):
                     reader=READERS[reader.SelectedItems[0]],
                     max_sentence_words=int(round(max_words.Value)),
                     officialese=bool(officialese.State),
+                    detect_repetition=bool(detect_repetition.State),
                 )
                 save_profile(selected)
         finally:

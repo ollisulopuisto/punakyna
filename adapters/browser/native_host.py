@@ -43,7 +43,8 @@ MAX_ITEM_LEN = 100
 VALID_SEVERITIES = frozenset(('error', 'warning', 'style', 'info'))
 VALID_ACTIONS = frozenset(('check', 'rules', 'add_word', 'remove_word', 'list_words'))
 _STYLE_PROFILE_KEYS = frozenset((
-    'prefer_active', 'narrator', 'reader', 'max_sentence_words', 'officialese',
+    'prefer_active', 'narrator', 'reader', 'max_sentence_words',
+    'officialese', 'detect_repetition',
 ))
 _VALID_NARRATORS = frozenset(('any', 'mina', 'me'))
 _VALID_READERS = frozenset(('any', 'sina', 'te'))
@@ -113,7 +114,7 @@ def _validate_style_profile(value):
         return None
     if not isinstance(value, dict) or set(value) - _STYLE_PROFILE_KEYS:
         raise ValueError('virheellinen style_profile')
-    for key in ('prefer_active', 'officialese'):
+    for key in ('prefer_active', 'officialese', 'detect_repetition'):
         if key in value and type(value[key]) is not bool:
             raise ValueError('virheellinen style_profile')
     if 'narrator' in value and value['narrator'] not in _VALID_NARRATORS:

@@ -185,7 +185,13 @@ _PLEONASM = (
 _PLEONASM_TRIG = _fs('kuten muun siksi siinä siitä')
 _JOHTO_VERBS = 'sanoi|sanoo|kysyi|kysyy|vastasi|vastaa|totesi|toteaa|kertoi|kertoo|huomautti|huomauttaa|lisäsi|lisää|jatkoi|jatkaa|kommentoi|selitti|selittää|väitti|väittää|ilmoitti|ilmoittaa|tiedotti|kirjoitti|kirjoittaa|huudahti|lausahti|toisti|myönsi|myöntää|väiteli|arveli|arvioi|paalutti|pahoitteli|kiitti'
 _DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°[CF]|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|\$|£|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
-_ABBR_TRIG = ('esim', 'jne', 'tms', 'yms', 'huom', 'ks', 'vrt')
+_ABBR_SET = _fs('esim jne tms yms huom ks vrt')
+_RE_WORD_LC = re.compile(r'[a-zåäö]+')
+_UNIT_NODOT_TRIG = ('kg.', 'cm.', 'mm.', 'km.', 'dl.', 'cl.', 'ml.', 'kpl.')
+_LOWER_FI = frozenset('abcdefghijklmnopqrstuvwxyzåäö')
+_ALNUM_FI = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÅÄÖåäö0123456789')
+_SP_PRE = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÅÄÖåäö)]”"')
+_NUMG_BAD_PRE = frozenset('.,:;/-=+*^(#_')
 
 _RE_ORD_BEFORE = re.compile(r'\d+\.\s*$')
 _RE_COORD_BEFORE = re.compile(r'(?:^|\s)(?:ja|sekä|tai|eli|että)(?:\s|$)')
@@ -217,8 +223,8 @@ _RE_ABBR_NODOT = re.compile(r'(?<![\w.])(klo|nro|hlö|psta|tri)\.(?=\s+\S)', re.
 _RE_ABBR_KTS = re.compile(r'(?<![\w.])([Kk]ts)\.(?=\s|$|[),;:])')
 _SP_BEFORE_TRIG = (' ?', ' !', ' ;', ' :', ' .', '\t?', '\t!', '\t;', '\t:', '\t.')
 _MONTH_NOMS = ('tammikuu', 'helmikuu', 'maaliskuu', 'huhtikuu', 'toukokuu', 'kesäkuu', 'heinäkuu', 'elokuu', 'syyskuu', 'lokakuu', 'marraskuu', 'joulukuu')
-_RE_NUMG5 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{4,8})(?!\d)(?![.,:;/\-]\d)')
-_RE_NUMG4 = re.compile(r'(?<![\w.,:;/\-=+*\^(#])([1-9]\d{3})(?=' + _DEC_UNITS + r'(?![\w]))')
+_RE_NUMG5 = re.compile(r'([1-9]\d{4,8})(?!\d)(?![.,:;/\-]\d)')
+_RE_NUMG4 = re.compile(r'([1-9]\d{3})(?=' + _DEC_UNITS + r'(?![\w]))')
 _RE_NUMG_COMP = re.compile(r'\s*-[a-zåäö]')
 _RE_SS_VV = re.compile(r'(?<![\w.])(ss|vv)(\.)(?![\w])')
 _RE_QUOTE = re.compile(r'(?<!\d)"(?!\d)')
@@ -227,9 +233,11 @@ _RE_RANGE_SP = re.compile(r'(?<![\w\u2013.,%-])(\d{1,4})[ \t]+\u2013[ \t]+(\d{1,
 _RE_EQ_RHS = re.compile(r'[A-Za-zÅÄÖåäö]\d*(?:[+\-*/^][A-Za-zÅÄÖåäö]?\d*)*[\u00b2\u00b3\u00b9\u2070\u2074-\u2079]?')
 _RE_ID_SUF = re.compile(r'-(numero|tunnus|nro|koodi)$')
 _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{2}[:.]\d{2})')
+_RE_DATE_ISO_A = re.compile(r'-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{2}[:.]\d{2})')
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
-_RE_ELLIPSIS_DOTS = re.compile(r'(?<!\.)\.{4,5}(?!\.)')
-_RE_DOUBLE_DOT = re.compile(r'(?<![./\\\[({<])\.\.(?![./\\\]}>])')
+_RE_DATE_SLASH_A = re.compile(r'/(\d{1,2})/(\d{4})(?![\w/])')
+_RE_ELLIPSIS_DOTS = re.compile(r'\.{4,5}(?!\.)')
+_RE_DOUBLE_DOT = re.compile(r'\.\.(?![./\\\]}>])')
 # Etuliiketarkistus ("Nimi: ..") tehdaan rajatulla taaksepäin skannauksella.
 # Sita ei saa korvata regexilla muodossa _RE.search(text[:m.start()]): se
 # viipaloi koko etuliitteen jokaiselle osumalle ja tekee ajosta O(n^2).
@@ -247,11 +255,12 @@ def _blank_before(text, pos):
     return i >= 0 and text[i] in ':_'
 
 
-_RE_COLON_SP = re.compile(r'(?<![\w/:])([a-zåäö]{3,}):([a-zåäö]{3,}(?:-[a-zåäö]+)*)(?![\w/:])')
+_RE_COLON_RHS = re.compile(r'([a-zåäö]{3,}(?:-[a-zåäö]+)*)(?![\w/:])')
 _CSS_PSEUDO = _fs('focus hover active visited checked disabled enabled empty root before after first last valid invalid target required optional placeholder selection link focus-visible focus-within')
 _FI_COLON_SUFFIXES = _fs('ssa ssä sta stä lla llä lta ltä lle ksi tta ttä oon een iin aan ään hyn hun hon hen hin hön han hän ia iä ita itä ien iden itten ihin illa illä ilta iltä ille issa issä ista istä ina inä iksi ine kin kaan kään mme nne nsa nsä')
 _RE_PLEONASM_ESIM = re.compile(r'\besim\.\s+esimerkiksi\b', re.I)
 _RE_DATE_ZERO = re.compile(r'(?<![\w/.\-])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(\d{4})(?![\w/\-]|\.\d)')
+_RE_DATE_ZERO_A = re.compile(r'\.(0?[1-9]|1[0-2])\.(\d{4})(?![\w/\-]|\.\d)')
 _RE_DATE_SPACE_GATE = re.compile(r'\d\.[ \t]+\d')
 _RE_DATE_SPACE = re.compile(r'(?<![\w/.\-])([1-9]|[12]\d|3[01])\.[ \t]+([1-9]|1[0-2])\.[ \t]+(\d{4})(?![\w/\-]|\.\d)|(?<![\w/.\-])([1-9]|[12]\d|3[01])\.[ \t]+([1-9]|1[0-2])\.(?=[,;:!?)]|$)')
 _DATE_LIST_BEFORE = _fs('ja tai sekä eli sijat sija numerot numero kohdat kohta luvut luku pykälät pykälä olivat ovat esimerkiksi esim mm kuin nimittäin')
@@ -260,12 +269,14 @@ _RE_DEGREE_SP = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)[ \t]*�
 _RE_DEGREE_ANGLE = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)[ \t]+°(?![ \t]*[CFK]\b)')
 _RE_UNIT_CASE_COLON = re.compile(r'(?<![\w.,/\-])(\d+(?:,\d+)?)[ \t\u00a0]?([%€])(ssa|ssä|sta|stä|lla|llä|lta|ltä|lle|ksi|tta|ttä|oon|een|iin|na|nä|ta|tä|n|a|ä)(?![a-zåäö])')
 _RE_DATE_MONTH = re.compile(r'(?<![\w.,/\-])([1-9]|[12]\d|3[01])\.([ \t\u00a0]+)(tammikuu|helmikuu|maaliskuu|huhtikuu|toukokuu|kesäkuu|heinäkuu|elokuu|syyskuu|lokakuu|marraskuu|joulukuu)(?![\w\-])')
+_RE_DATE_MONTH_A = re.compile(r'\.([ \t\u00a0]+)(tammikuu|helmikuu|maaliskuu|huhtikuu|toukokuu|kesäkuu|heinäkuu|elokuu|syyskuu|lokakuu|marraskuu|joulukuu)(?![\w\-])')
 _RE_SLASH_SP = re.compile(r'(?<![\w/])(km|m|g|kg|l|€|e|kpl)[ \t]+/[ \t]+(h|s|l|g|kg|min|vrk|kk|kpl|hlö|pv|v|vuosi)(?![\w/])')
 _RE_NUM_BEFORE = re.compile(r'\d[ \t\u00a0]*$')
 _RE_JA_TAI = re.compile(r'(?<![\w/])(ja)(?:[ \t]+/[ \t]+|/)(tai)(?![\w/])', re.I)
 _RE_COMMA_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö])(,)(?=[A-Za-zÅÄÖåäö])')
-_RE_SP_BEFORE = re.compile(r'(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)([?!;:])(?![)DPp(\[/\\\-=])|(?<=[A-Za-zÅÄÖåäö)\]”"])([ \t]+)(\.)(?![\w.])')
-_RE_PUNCT_SP = re.compile(r'(?<=[A-Za-zÅÄÖåäö0-9])([?!;])(?=[A-Za-zÅÄÖåäö])')
+_RE_PCT_GATE = re.compile(r'\d%')
+_RE_NUM_HY_GATE = re.compile(r'\d[ \t]+([a-zåäö]{4,})')
+_RE_PUNCT_SP = re.compile(r'([?!;])(?=[A-Za-zÅÄÖåäö])')
 _PRON_GEN_POSS = (
     ('minä', 'minun', 'ni', 'ni'), ('sinä', 'sinun', 'si', 'si'), ('hän', 'hänen', 'an', 'än'),
     ('me', 'meidän', 'mme', 'mme'), ('te', 'teidän', 'nne', 'nne'), ('he', 'heidän', 'an', 'än'),
@@ -328,7 +339,7 @@ _RE_NUM_HY = re.compile(
 _NUM_HY_HINT = ('luv', 'vuot', 'luku', 'inen', 'isen', 'ista', 'istä', 'iset', 'isia', 'isiä', 'iseen', 'isella', 'isellä', 'iselta', 'iseltä', 'isessa', 'isessä', 'isesta', 'isestä', 'isilta', 'isiltä', 'isille', 'isilla', 'isillä', 'isissa', 'isissä', 'isista', 'isistä', 'isiin', 'isena', 'isenä', 'iseksi', 'nen', 'sen')
 _RE_PAREN_L = re.compile(r'\(([ \t]+)(?=[^)\s])')
 _RE_PAREN_R = re.compile(r'(?<=[^(\s])([ \t]+)\)')
-_RE_DASH_HY = re.compile(r'(?<=[^\s+\-*/=(|])( --? )(?=[^\s+\-*/=0-9|])')
+_RE_DASH_HY = re.compile(r'( --? )(?=[^\s+\-*/=0-9|])')
 _RE_BARE_URL = re.compile(r'[a-z0-9-]+\.[a-z]{2,}/', re.I)
 
 
@@ -795,26 +806,90 @@ def _range_ok(a, b):
     return len(a) <= 2 and len(b) <= 2 and not (len(b) == 1 and len(a) >= 2)
 
 
+def _iter_colon_sp(text):
+    pos, tlen = 0, len(text)
+    while (idx := text.find(':', pos)) >= 0:
+        pos = idx + 1
+        if idx < 3 or idx + 1 >= tlen or text[idx - 1] not in _LOWER_FI or text[idx + 1] not in _LOWER_FI:
+            continue
+        l = idx - 1
+        while l > 0 and text[l - 1] in _LOWER_FI:
+            l -= 1
+        if idx - l < 3 or (l > 0 and (text[l - 1].isalnum() or text[l - 1] in '_/:')):
+            continue
+        if (m := _RE_COLON_RHS.match(text, idx + 1)):
+            yield l, m.end(), text[l:idx], m.group(1)
+
+
+def _iter_sp_before(text):
+    hits, tlen = [], len(text)
+    for ch in '?!;:.':
+        if (' ' + ch) not in text and ('\t' + ch) not in text:
+            continue
+        pos = 0
+        while (idx := text.find(ch, pos)) >= 0:
+            pos = idx + 1
+            if idx == 0 or text[idx - 1] not in ' \t':
+                continue
+            j = idx - 1
+            while j > 0 and text[j - 1] in ' \t':
+                j -= 1
+            if j == 0 or text[j - 1] not in _SP_PRE:
+                continue
+            nxt = text[idx + 1] if idx + 1 < tlen else ''
+            if (ch == '.' and nxt and (nxt == '.' or nxt == '_' or nxt.isalnum())) or (ch != '.' and nxt and nxt in ')DPp([/\\-='):
+                continue
+            hits.append((j, idx + 1, ch))
+    hits.sort()
+    return hits
+
+
+def _iter_paren_r(text):
+    pos = 0
+    while (idx := text.find(')', pos)) >= 0:
+        pos = idx + 1
+        if idx == 0 or text[idx - 1] not in ' \t':
+            continue
+        j = idx - 1
+        while j > 0 and text[j - 1] in ' \t':
+            j -= 1
+        if j > 0 and text[j - 1] != '(' and not text[j - 1].isspace():
+            yield j, idx + 1
+
+
+def _iter_anchored_digits(text, anchor_re, full_re, max_back):
+    for am in anchor_re.finditer(text):
+        s, lim = am.start(), max(0, am.start() - max_back)
+        while s > lim and text[s - 1].isdigit():
+            s -= 1
+        if (m := full_re.match(text, s)):
+            yield m
+
+
+def _numg_pre_ok(text, s):
+    return s == 0 or not (text[s - 1].isalnum() or text[s - 1] in _NUMG_BAD_PRE)
+
+
 def _check_fulltext_typo(text, offset, has_digit):
     out, low = [], text.lower()
     if '....' in text:
         out += [Suggestion('TYPO_ELLIPSIS_DOTS', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Kolme pistettä merkitään tarkalleen kolmella pisteellä ("…"), ei neljällä tai useammalla.', ['\u2026'])
                 for m in _RE_ELLIPSIS_DOTS.finditer(text)
-                if not _blank_before(text, m.start())]
+                if (m.start() == 0 or text[m.start() - 1] != '.') and not _blank_before(text, m.start())]
     if '..' in text:
         out += [Suggestion('TYPO_DOUBLE_DOT', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Kahden pisteen sijaan käytetään yhtä pistettä (".") tai kolmea pistettä ("…").', ['.'])
                 for m in _RE_DOUBLE_DOT.finditer(text)
-                if not _url_or_email(text, m.start(), m.end())
+                if (m.start() == 0 or text[m.start() - 1] not in './\\[({<')
+                and not _url_or_email(text, m.start(), m.end())
                 and not _blank_before(text, m.start())
                 and not (m.start() > 0 and text[m.start() - 1].isalnum() and m.end() < len(text) and text[m.end()].isalnum())]
     if ':' in text:
-        out += [Suggestion('TYPO_COLON_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
-                           f'Kaksoispisteen jälkeen tulee välilyönti ("{m.group(1)}: {m.group(2)}").',
-                           [f'{m.group(1)}: {m.group(2)}'])
-                for m in _RE_COLON_SP.finditer(text)
-                if m.group(2) not in _FI_COLON_SUFFIXES and m.group(2) not in _CSS_PSEUDO and not _url_or_email(text, m.start(), m.end())]
+        out += [Suggestion('TYPO_COLON_SPACE', 'style', 'warning', offset + s, offset + e,
+                           f'Kaksoispisteen jälkeen tulee välilyönti ("{a}: {b}").', [f'{a}: {b}'])
+                for s, e, a, b in _iter_colon_sp(text)
+                if b not in _FI_COLON_SUFFIXES and b not in _CSS_PSEUDO and not _url_or_email(text, s, e)]
     if 'esim.' in low and 'esimerkiksi' in low:
         out += [Suggestion('STYLE_PLEONASM', 'style', 'style', offset + m.start(), offset + m.end(),
                            'Toisteinen ilmaus: käytä joko "esim." tai "esimerkiksi".')
@@ -822,30 +897,33 @@ def _check_fulltext_typo(text, offset, has_digit):
     if '.' in text and any(k in low for k in ('klo.', 'nro.', 'hlö.', 'psta.', 'tri.')):
         out += [Suggestion('TYPO_ABBR_NO_DOT', 'spelling', 'warning', offset + m.start(), offset + m.end(),
                            f'Sisälyhenteen "{m.group(1).lower()}" perään ei tule pistettä.', [m.group(1)]) for m in _RE_ABBR_NODOT.finditer(text)]
-    # Bolt: gate expensive lookbehind regexes behind C-level substring checks.
+    # Bolt: anchor lookbehind-free punctuation/colon/paren scans on C-level str.find.
     if any(s in text for s in _SP_BEFORE_TRIG):
-        out += [Suggestion('TYPO_SPACE_BEFORE_PUNCT', 'style', 'warning', offset + m.start(), offset + m.end(),
-                           f'Välimerkin "{m.group(2) or m.group(4)}" eteen ei tule välilyöntiä.', [m.group(2) or m.group(4)])
-                for m in _RE_SP_BEFORE.finditer(text)]
+        out += [Suggestion('TYPO_SPACE_BEFORE_PUNCT', 'style', 'warning', offset + s, offset + e,
+                           f'Välimerkin "{ch}" eteen ei tule välilyöntiä.', [ch])
+                for s, e, ch in _iter_sp_before(text)]
     if '?' in text or '!' in text or ';' in text:
         out += [Suggestion('TYPO_PUNCT_SPACE', 'style', 'warning', offset + m.start(1), offset + m.end(1),
                            f'Välimerkin "{m.group(1)}" jälkeen tulee välilyönti.', [m.group(1) + ' '])
                 for m in _RE_PUNCT_SP.finditer(text)
-                if not _url_or_email(text, m.start(), m.end())
+                if m.start() > 0 and text[m.start() - 1] in _ALNUM_FI
+                and not _url_or_email(text, m.start(), m.end())
                 and not (m.group(1) == ';' and '&' in text[max(0, m.start() - 12):m.start()])]
     if ' - ' in text or ' -- ' in text:
         out += [Suggestion('TYPO_DASH_HYPHEN', 'style', 'style', offset + m.start(1), offset + m.end(1),
                            'Ajatusviivana käytetään pidempää viivaa (" – "), ei yhdysmerkkiä.', [' \u2013 '])
-                for m in _RE_DASH_HY.finditer(text) if not _url_or_email(text, m.start(), m.end())]
+                for m in _RE_DASH_HY.finditer(text)
+                if m.start() > 0 and not text[m.start() - 1].isspace() and text[m.start() - 1] not in '+-*/=(|'
+                and not _url_or_email(text, m.start(), m.end())]
     if '( ' in text or '(\t' in text:
         out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Sulkeen sisäpuolelle ei tule välilyöntiä.', ['(']) for m in _RE_PAREN_L.finditer(text)]
     if ' )' in text or '\t)' in text:
-        out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
-                           'Sulkeen sisäpuolelle ei tule välilyöntiä.', [')']) for m in _RE_PAREN_R.finditer(text)]
+        out += [Suggestion('TYPO_PAREN_SPACE', 'style', 'warning', offset + s, offset + e,
+                           'Sulkeen sisäpuolelle ei tule välilyöntiä.', [')']) for s, e in _iter_paren_r(text)]
     if not has_digit:
         return out
-    if '%' in text:
+    if '%' in text and _RE_PCT_GATE.search(text):
         out += [Suggestion('TYPO_PERCENT_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Numeron ja prosenttimerkin väliin tulee välilyönti ("10 %").', [m.group(1) + '\u00a0%'])
                 for m in _RE_PERCENT.finditer(text)]
@@ -863,19 +941,19 @@ def _check_fulltext_typo(text, offset, has_digit):
         out += [Suggestion('TYPO_CLOCK_FORMAT', 'style', 'style', offset + m.start(), offset + m.end(), 'Kellonaikaan ei yleensä merkitä etunollaa ("klo 9.15"). Ohje on suositus.', [])
                 for m in _RE_CLOCK_ZERO.finditer(text) if int(m.group(2)) <= 9]
     if '-' in text:
-        for m in _RE_DATE_ISO.finditer(text):
+        for m in _iter_anchored_digits(text, _RE_DATE_ISO_A, _RE_DATE_ISO, 4):
             if 1 <= (mo := int(m.group(2))) <= 12 and 1 <= (d := int(m.group(3))) <= 31:
                 fix = f'{d}.{mo}.{int(m.group(1))}'
                 out.append(Suggestion('TYPO_DATE_FORMAT', 'style', 'warning', offset + m.start(), offset + m.end(), f'Suomenkielisessä tekstissä päiväys merkitään nousevasti pistein ("{fix}"). Laskeva ISO-muoto on standardinmukainen mutta ei suositeltu.', [fix]))
     if '/' in text:
-        for m in _RE_DATE_SLASH.finditer(text):
+        for m in _iter_anchored_digits(text, _RE_DATE_SLASH_A, _RE_DATE_SLASH, 2):
             a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
             if 0 < a <= 31 and 0 < b <= 31:
                 repl = [f'{a}.{b}.{y}'] if a > 12 >= b else [f'{b}.{a}.{y}'] if b > 12 >= a else []
                 out.append(Suggestion('TYPO_DATE_FORMAT', 'style', 'warning', offset + m.start(), offset + m.end(), 'Suomenkielisessä tekstissä päiväys merkitään pistein, ei kauttaviivoin ("3.4.2025").', repl))
     if '.' in text:
         if '0' in text:
-            for m in _RE_DATE_ZERO.finditer(text):
+            for m in _iter_anchored_digits(text, _RE_DATE_ZERO_A, _RE_DATE_ZERO, 2):
                 d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
                 if 1800 <= y <= 2199 and (m.group(1)[0] == '0' or m.group(2)[0] == '0'):
                     fix = f'{d}.{mo}.{y}'
@@ -885,11 +963,12 @@ def _check_fulltext_typo(text, offset, has_digit):
             out += [Suggestion('TYPO_DATE_MONTH_CASE', 'grammar', 'warning', offset + m.start(), offset + m.end(),
                                f'Päiväyksessä kuukauden nimi on partitiivissa ("{m.group(1)}.{m.group(2)}{m.group(3)}ta").',
                                [f'{m.group(1)}.{m.group(2)}{m.group(3)}ta'])
-                    for m in _RE_DATE_MONTH.finditer(text)]
-        out += [Suggestion('TYPO_UNIT_NO_DOT', 'spelling', 'warning', offset + m.start(), offset + m.end(),
-                           f'Mittayksikön "{m.group(2)}" perään ei tule pistettä.',
-                           [f'{m.group(1)}{m.group(2)}'])
-                for m in _RE_UNIT_NODOT.finditer(text) if not _url_or_email(text, m.start(), m.end())]
+                    for m in _iter_anchored_digits(text, _RE_DATE_MONTH_A, _RE_DATE_MONTH, 2)]
+        if any(u in text for u in _UNIT_NODOT_TRIG):
+            out += [Suggestion('TYPO_UNIT_NO_DOT', 'spelling', 'warning', offset + m.start(), offset + m.end(),
+                               f'Mittayksikön "{m.group(2)}" perään ei tule pistettä.',
+                               [f'{m.group(1)}{m.group(2)}'])
+                    for m in _RE_UNIT_NODOT.finditer(text) if not _url_or_email(text, m.start(), m.end())]
         # Bolt #3: avoid scanning every ". " with lookbehind _RE_DATE_SPACE.
         if ('. ' in text or '.\t' in text) and _RE_DATE_SPACE_GATE.search(text):
             for m in _RE_DATE_SPACE.finditer(text):
@@ -907,11 +986,15 @@ def _check_fulltext_typo(text, offset, has_digit):
                     out.append(Suggestion('TYPO_DATE_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),
                                           f'Päiväyksen pisteiden jälkeen ei tule välilyöntiä ("{fix}").', [fix]))
     for m in _RE_NUMG5.finditer(text):
+        if not _numg_pre_ok(text, m.start()):
+            continue
         num, prev = m.group(1), text[max(0, m.start() - 24):m.start()].rstrip().rsplit(' ', 1)[-1]
         if not (_RE_NUMG_COMP.match(text, m.end()) or (len(prev) >= 2 and prev.isalpha() and prev.isupper()) or (len(num) == 5 and text[m.end():].lstrip(' \u00a0')[:1].isupper())):
             fix = _group_digits(num)
             out.append(Suggestion('TYPO_NUMBER_GROUP', 'style', 'warning', offset + m.start(1), offset + m.end(1), f'Luku ryhmitellään kolmen numeron ryhmiin lopusta alkaen ("{fix}").', [fix]))
     for m in _RE_NUMG4.finditer(text):
+        if not _numg_pre_ok(text, m.start()):
+            continue
         fix = _group_digits(m.group(1))
         out.append(Suggestion('TYPO_NUMBER_GROUP', 'style', 'warning', offset + m.start(1), offset + m.end(1), f'Luku ryhmitellään kolmen numeron ryhmiin lopusta alkaen ("{fix}").', [fix]))
     return out
@@ -955,7 +1038,7 @@ def check_typography(sent_text, offset, clock=False):
                                [f'{m.group(1)}\u00a0{m.group(2)}{_POWER_SUP[m.group(3)]}'])
                     for m in _RE_UNIT_POWER.finditer(sent_text)
                     if not _url_or_email(sent_text, m.start(), m.end())]
-        if any(k in low for k in _NUM_HY_HINT):
+        if any(any(k in m.group(1) for k in _NUM_HY_HINT) for m in _RE_NUM_HY_GATE.finditer(sent_text)):
             for m in _RE_NUM_HY.finditer(sent_text):
                 if m.group(1) is not None:
                     num, tail = m.group(1), m.group(2)
@@ -1022,7 +1105,7 @@ def check_typography(sent_text, offset, clock=False):
     if ',' in sent_text:
         out += [Suggestion('PUNCT_COMMA_SPACE', 'style', 'warning', offset + m.start(1), offset + m.end(1), 'Pilkun jälkeen tulee välilyönti (", ").', [', '])
                 for m in _RE_COMMA_SP.finditer(sent_text) if not _url_or_email(sent_text, m.start(), m.end())]
-    if any(k in low for k in _ABBR_TRIG):
+    if not _ABBR_SET.isdisjoint(_RE_WORD_LC.findall(low)):
         out += [Suggestion('TYPO_ABBR_DOT', 'spelling', 'warning', offset + m.start(), offset + m.end(), f'Lyhenteen perässä on piste ("{m.group(1).lower()}.").', [m.group(1) + '.']) for m in _RE_ABBR.finditer(sent_text)]
     if '.' in sent_text and ('ss.' in sent_text or 'vv.' in sent_text):
         out += [Suggestion('ABBR_SS_VV', 'style', 'style', offset + m.start(), offset + m.end(), f'Lyhenne "{m.group(1)}." on vanhentunut; nykyisin käytetään lyhennettä "{m.group(1)[0]}.".', [m.group(1)[0] + '.']) for m in _RE_SS_VV.finditer(sent_text)]

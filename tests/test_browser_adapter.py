@@ -126,6 +126,7 @@ def test_check_forwards_all_optional_params(host, monkeypatch):
         'reader': 'sina',
         'max_sentence_words': 15,
         'officialese': True,
+        'detect_repetition': True,
     }
     msg = {
         'action': 'check',
@@ -208,6 +209,8 @@ def test_wordlist_actions_roundtrip(host, tmp_path, monkeypatch):
     {'text': 'ok', 'style_profile': {'unknown': True}},
     {'text': 'ok', 'style_profile': {'prefer_active': 'yes'}},
     {'text': 'ok', 'style_profile': {'officialese': 0}},
+    {'text': 'ok', 'style_profile': {'detect_repetition': 'yes'}},
+    {'text': 'ok', 'style_profile': {'detect_repetition': 1}},
     {'text': 'ok', 'style_profile': {'narrator': 'han'}},
     {'text': 'ok', 'style_profile': {'reader': 'he'}},
     {'text': 'ok', 'style_profile': {'max_sentence_words': True}},

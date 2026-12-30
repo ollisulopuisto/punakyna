@@ -4,6 +4,7 @@ Ei ulkoisia riippuvuuksia, fontteja tai verkko-osoitteita. Kaikki teksti
 suojataan html.escape()-funktiolla ja JSON-data merkkiturvallisilla
 Unicode-pakosarjoilla (XSS-turvallinen).
 """
+from collections import Counter
 import html
 import json
 
@@ -47,7 +48,11 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
   0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
   50% { box-shadow: 0 0 0 5px rgba(37, 99, 235, .35); }
 }
-.filters { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 1rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: 0 0 .5rem; }
+#pk-rule-filter, #pk-search { font: inherit; font-size: .86rem; padding: .28rem .65rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); }
+#pk-search { min-width: 11rem; flex: 1 1 11rem; max-width: 18rem; }
+#pk-rule-filter:focus, #pk-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.wb-shortcuts { font-size: .8rem; color: var(--muted); margin: 0 0 .85rem; }
 .filter-btn { font: inherit; font-size: .86rem; padding: .28rem .75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
 .filter-btn:hover { border-color: var(--accent); }
 .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -75,7 +80,7 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 @media print {
   :root { --bg: #ffffff; --fg: #000000; --muted: #444444; --card: #ffffff; --border: #cccccc; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; color: #000; background: #fff; }
-  .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note { display: none !important; }
+  .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note, .wb-shortcuts { display: none !important; }
   .stats, .doc, .issue { background: #fff; break-inside: avoid; }
   .issue.is-hidden { display: block; }
   .issue.is-focused { outline: none; }
@@ -89,8 +94,12 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 _WORKBENCH_JS = """
 (function () {
   var btns = document.querySelectorAll('.filter-btn');
+  var ruleSelect = document.getElementById('pk-rule-filter');
+  var searchInput = document.getElementById('pk-search');
   var issues = document.querySelectorAll('.issue');
   var marks = document.querySelectorAll('mark[data-sev]');
+  var activeSev = 'all';
+  var activeRule = ruleSelect ? (ruleSelect.value || 'all') : 'all';
   var focusedIssueId = null;
 
   var issueById = new Map();
@@ -117,26 +126,66 @@ _WORKBENCH_JS = """
     }
   }
 
+  function getSearchText(el) {
+    var ds = el.getAttribute('data-search');
+    return (ds !== null ? ds : (el.textContent || '')).toLowerCase();
+  }
+
+  function applyFilters() {
+    var q = searchInput ? (searchInput.value || '').trim().toLowerCase() : '';
+    issues.forEach(function (el) {
+      var sevOk = activeSev === 'all' || el.getAttribute('data-sev') === activeSev;
+      var ruleOk = activeRule === 'all' || el.getAttribute('data-rule') === activeRule;
+      var searchOk = !q || getSearchText(el).indexOf(q) !== -1;
+      el.classList.toggle('is-hidden', !(sevOk && ruleOk && searchOk));
+    });
+    marks.forEach(function (m) {
+      var mSevOk = activeSev === 'all' || m.getAttribute('data-sev') === activeSev;
+      var mRuleOk = activeRule === 'all' || m.getAttribute('data-rule') === activeRule;
+      var mIdx = parseInt(m.getAttribute('data-idx'), 10);
+      var mIssue = !isNaN(mIdx) ? issueById.get(mIdx) : null;
+      var mSearchOk = !q || (mIssue
+        ? (getSearchText(mIssue).indexOf(q) !== -1)
+        : ((m.textContent || '').toLowerCase().indexOf(q) !== -1));
+      m.classList.toggle('is-dim', !(mSevOk && mRuleOk && mSearchOk));
+    });
+    if (focusedIssueId !== null && issueById.has(focusedIssueId) &&
+        issueById.get(focusedIssueId).classList.contains('is-hidden')) {
+      setFocused(null);
+    }
+  }
+
   btns.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var sev = btn.getAttribute('data-sev');
+      activeSev = btn.getAttribute('data-sev') || 'all';
       btns.forEach(function (b) {
         var on = b === btn;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      issues.forEach(function (el) {
-        el.classList.toggle('is-hidden', sev !== 'all' && el.getAttribute('data-sev') !== sev);
-      });
-      marks.forEach(function (m) {
-        m.classList.toggle('is-dim', sev !== 'all' && m.getAttribute('data-sev') !== sev);
-      });
-      if (focusedIssueId !== null && issueById.has(focusedIssueId) &&
-          issueById.get(focusedIssueId).classList.contains('is-hidden')) {
-        setFocused(null);
-      }
+      applyFilters();
     });
   });
+
+  if (ruleSelect) {
+    ruleSelect.addEventListener('change', function () {
+      activeRule = ruleSelect.value || 'all';
+      applyFilters();
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyFilters);
+    searchInput.addEventListener('search', applyFilters);
+    searchInput.addEventListener('keydown', function (evt) {
+      if (evt && evt.key === 'Escape') {
+        searchInput.value = '';
+        applyFilters();
+        if (typeof searchInput.blur === 'function') searchInput.blur();
+        if (typeof evt.preventDefault === 'function') evt.preventDefault();
+      }
+    });
+  }
 
   var dataEl = document.getElementById('pk-data');
   if (!dataEl) return;
@@ -484,6 +533,10 @@ _WORKBENCH_JS = """
       if (focusedIssueId === null) return;
       toggleIgnore(focusedIssueId);
       if (typeof evt.preventDefault === 'function') evt.preventDefault();
+    } else if (key === '/') {
+      if (!searchInput) return;
+      if (typeof searchInput.focus === 'function') searchInput.focus();
+      if (typeof evt.preventDefault === 'function') evt.preventDefault();
     }
   });
 
@@ -532,7 +585,11 @@ def _render_highlighted_text(text, suggestions):
         frag = html.escape(text[s.start:s.end])
         tip = html.escape(f'[{s.rule}] {s.message}')
         sev = html.escape(s.severity)
-        parts.append(f'<mark id="pk-issue-{idx}" class="sev-{sev}" data-sev="{sev}" title="{tip}">{frag}</mark>')
+        rule = html.escape(s.rule)
+        parts.append(
+            f'<mark id="pk-issue-{idx}" class="sev-{sev}" data-sev="{sev}" '
+            f'data-rule="{rule}" data-idx="{idx}" title="{tip}">{frag}</mark>'
+        )
         cur = s.end
     parts.append(html.escape(text[cur:]))
     return ''.join(parts), chosen_ids
@@ -549,9 +606,11 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     text_len = len(text)
     payload_suggestions = []
     replaceable_total = 0
+    rule_counts = Counter()
     items = []
     for idx, s in enumerate(suggestions, 1):
         spec = BY_ID.get(s.rule)
+        rule_counts[s.rule] += 1
         valid_span = _is_valid_span(s.start, s.end, text_len)
         repls = list(s.replacements) if s.replacements else []
         if valid_span:
@@ -565,7 +624,9 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
             })
             if repls:
                 replaceable_total += 1
-        frag = html.escape(text[s.start:s.end]) if valid_span else ''
+        raw_frag = text[s.start:s.end] if valid_span else ''
+        frag = html.escape(raw_frag)
+        search_text = html.escape(' '.join([s.rule, raw_frag, s.message, *repls]).lower())
         msg = html.escape(s.message)
         rule_id = html.escape(s.rule)
         esc_sev = html.escape(s.severity)
@@ -607,7 +668,8 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
             )
         controls_html = f'<div class="wb-controls">{" ".join(ctrl_parts)}</div>'
         items.append(
-            f'<div class="issue sev-{esc_sev}" data-sev="{esc_sev}" data-issue-id="{idx}" tabindex="-1">'
+            f'<div class="issue sev-{esc_sev}" data-sev="{esc_sev}" data-rule="{rule_id}" '
+            f'data-issue-id="{idx}" data-search="{search_text}" tabindex="-1">'
             f'<div><strong>{label}</strong> · <code>{rule_id}</code> · "{frag}"</div>'
             f'<div>{msg}</div>{repl_html}'
             f'<div class="meta">Merkit {s.start}–{s.end}{jump_html}{src_html}</div>'
@@ -615,6 +677,10 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
             f'</div>'
         )
     issues_html = '\n'.join(items) if items else '<p class="meta">Ei havaittuja virheitä.</p>'
+    rule_opts = ['<option value="all">Kaikki säännöt</option>']
+    for r_id, r_cnt in sorted(rule_counts.items(), key=lambda p: (-p[1], p[0])):
+        esc_r = html.escape(r_id)
+        rule_opts.append(f'<option value="{esc_r}">{esc_r} ({r_cnt})</option>')
     filters_html = (
         '<div class="filters" role="group" aria-label="Suodata vakavuuden mukaan">\n'
         f'  <button type="button" class="filter-btn active" data-sev="all" aria-pressed="true">Kaikki ({st["total_suggestions"]})</button>\n'
@@ -622,7 +688,10 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
         f'  <button type="button" class="filter-btn sev-warning" data-sev="warning" aria-pressed="false">Varoitus ({sev["warning"]})</button>\n'
         f'  <button type="button" class="filter-btn sev-style" data-sev="style" aria-pressed="false">Tyyli ({sev["style"]})</button>\n'
         f'  <button type="button" class="filter-btn sev-info" data-sev="info" aria-pressed="false">Info ({sev["info"]})</button>\n'
-        '</div>'
+        f'  <select id="pk-rule-filter" aria-label="Suodata säännön mukaan">{"".join(rule_opts)}</select>\n'
+        '  <input type="search" id="pk-search" placeholder="Hae havainnoista..." aria-label="Hae havainnoista">\n'
+        '</div>\n'
+        '<div class="wb-shortcuts">Näppäimet: j/k seuraava/edellinen · a hyväksy · i ohita · / haku</div>'
     )
     accept_all_disabled = ' disabled' if replaceable_total == 0 else ''
     workbench_bar = (
