@@ -52,13 +52,16 @@ export PUNAKYNA_VOIKKO_DICTIONARY_PATH=/opt/homebrew/lib/voikko
 
 | Valinta | Arvot / oletus | Kuvaus |
 | --- | --- | --- |
+| `-V`, `--version` | lippu | Tulostaa `punakyna <versio>` ja poistuu paluuarvolla `0`. |
 | `--format` | `text`, `json`, `compact`, `github` | Tulostusmuoto. Jos ei annettu, `--json` valitsee `json`, muuten `text`. |
 | `--json` | lippu | Lyhytvalinta JSON-tulosteelle (toimii myös `--rules`-komennon kanssa). |
+| `--context` | lippu | Näyttää virheellisen rivin ja `^`-osoittimen tekstitulosteessa. |
+| `--max-issues` | `N` (oletus `0`) | Näyttää enintään `N` havaintoa koko ajossa (`0` = rajoittamaton; `--fail-on` arvioi silti kaikki havainnot). |
 | `--fail-on` | `error`, `warning`, `style`, `info` | Palauttaa virhekoodin `1`, jos vähintään yksi havainto on vähintään tätä vakavuustasoa. |
 | `--diff` | lippu | Tulostaa *unified diff* -muodon yksiselitteisistä korjauksista (ei muuta tiedostoa). |
 | `--apply` | lippu | Tulostaa korjatun tekstin `stdout`-virtaan (ei muuta tiedostoa). |
 | `--stats` | lippu | Tulostaa luettavuus- ja oikolukutilastot. Usean tiedoston tekstitulosteessa loppuun tulee yhteenveto. |
-| `--html` | lippu | Tulostaa itseensä sisältyvän offline-HTML-raportin. |
+| `--html` | lippu | Tulostaa itseensä sisältyvän interaktiivisen offline-HTML-muokkaustyöpenkin (ks. alla). |
 
 Muotojen yksityiskohdat:
 
@@ -80,6 +83,18 @@ Muotojen yksityiskohdat:
   `warning`-tason havainnot, joilla on täsmälleen yksi korjausehdotus.
   Päällekkäisistä ehdotuksista valitaan korkeamman vakavuustason ja aiemman
   sijainnin havainto.
+- **`--html` (interaktiivinen muokkaustyöpenkki)**: tuottaa täysin
+  offline-toimivan HTML-raportin ilman ulkoisia riippuvuuksia:
+  - **Hyväksy / Ohita** -painikkeet joka havainnolle (usean ehdotuksen
+    tapauksessa pudotusvalikko), sekä **Hyväksy kaikki** ja **Tyhjennä**.
+  - **Päällekkäisyyssuoja**: jo hyväksytyn korjauksen kanssa päällekkäisen
+    havainnon Hyväksy-painike lukitaan automaattisesti.
+  - **Reaaliaikainen esikatselu**: vaihda **Alkuperäinen** ja
+    **Korjattu teksti** -näkymien välillä hyväksyntöjen päivittyessä heti.
+  - **Kopiointi ja vienti**: **Kopioi korjattu teksti** leikepöydälle ja
+    **Lataa .txt** (`korjattu.txt`).
+  - **Näppäinoikotiet**: `j` (seuraava havainto), `k` (edellinen havainto),
+    `a` (hyväksy/peru valittu havainto), `i` (ohita/palauta valittu havainto).
 
 ### Tarkistustasot, suodatus ja Markdown
 
@@ -90,7 +105,8 @@ Muotojen yksityiskohdat:
 | `--parser` | lippu | Kokeellinen jäsentävä taso (vaatii `stanza` + `fin_tdt`, raskas). |
 | `--rules` | lippu | Listaa kaikki rekisteröidyt säännöt lähteineen (`--json` antaa JSON-listan). |
 | `--min-severity` | `error`, `warning`, `style`, `info` | Näyttää vain vähintään tämän vakavuustason havainnot. |
-| `--ignore-rules` | `SÄÄNTÖ,...` | Ohittaa pilkulla erotellut sääntö-id:t. |
+| `--ignore-rules` | `SÄÄNTÖ,...` | Ohittaa pilkulla erotellut sääntö-id:t (kirjainkoosta riippuvainen). |
+| `--only-rules` | `SÄÄNTÖ,...` | Näyttää vain pilkulla erotellut sääntö-id:t (kirjainkoosta riippuvainen; suodattaa ennen `--fail-on`, `--max-issues`, tulostusta, `--diff`, `--apply`, `--html` ja `--stats` -toimintoja). Jos molemmat annetaan, `--only-rules` rajaa ensin sallitut ja `--ignore-rules` poistaa niistä. |
 | `--ignore-words` | `SANA,...` | Ohittaa pilkulla erotellut sanat `SPELL`/`SPELL_UNKNOWN`-tarkistuksessa. |
 | `--wordlist` | `TIEDOSTO` | Lukee lisäsanalistan tiedostosta (yksi sana rivillä, `#`-kommentit ohitetaan). |
 | `--no-user-wordlist` | lippu | Ei lataa käyttäjän pysyvää sanalistaa (`~/.config/punakyna/wordlist.txt`). |
@@ -107,6 +123,7 @@ Muotojen yksityiskohdat:
 | `--profile` | `standard`, `writing`, `virkakieli`, `selkokieli` (oletus `standard`) | Nimetty tyyliprofiili (ks. alla). |
 | `--prefer-active` | lippu | Tyylivinkki: ehdottaa tekijän ilmaisemista passiivin sijaan (`STYLE_ACTOR`). |
 | `--officialese` | lippu | Tyylivinkki: huomauttaa raskaista virkakielen rakenteista (`STYLE_OFFICIALESE`). |
+| `--detect-repetition` | lippu | Tyylivinkki: huomauttaa lähekkäin toistuvista sanoista (`STYLE_REPETITION`, oletuksena pois). |
 | `--narrator` | `any`, `mina`, `me` (oletus `any`) | Kertojan persoonan johdonmukaisuus (`STYLE_PERSON`). |
 | `--reader` | `any`, `sina`, `te` (oletus `any`) | Lukijan puhuttelun johdonmukaisuus (`STYLE_PERSON`). |
 | `--max-sentence-words` | `N` (oletus `0`, sallittu `0–200`) | Huomauttaa yli `N` sanan virkkeistä (`STYLE_SENTENCE_LENGTH`; `0` = pois, Kotus suositus 15). |

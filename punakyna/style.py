@@ -14,6 +14,7 @@ class StyleProfile:
     reader: str = 'any'    # any | sina | te
     max_sentence_words: int = 0  # 0 = off; Kotus/ohjepankki: yli 15 sanaa -> harkitse jakamista
     officialese: bool = False
+    detect_repetition: bool = False
 
     @classmethod
     def from_value(cls, value):
@@ -24,7 +25,7 @@ class StyleProfile:
             return value
         if isinstance(value, str):
             return cls.preset(value)
-        if not isinstance(value, dict) or set(value) - {'prefer_active', 'narrator', 'reader', 'max_sentence_words', 'officialese'}:
+        if not isinstance(value, dict) or set(value) - {'prefer_active', 'narrator', 'reader', 'max_sentence_words', 'officialese', 'detect_repetition'}:
             raise ValueError('invalid style profile')
         p = cls(**value)
         p.validate()
@@ -33,6 +34,7 @@ class StyleProfile:
     def validate(self):
         if (type(self.prefer_active) is not bool
                 or type(self.officialese) is not bool
+                or type(self.detect_repetition) is not bool
                 or self.narrator not in ('any', 'mina', 'me')
                 or self.reader not in ('any', 'sina', 'te')
                 or type(self.max_sentence_words) is not int
@@ -41,8 +43,9 @@ class StyleProfile:
 
     @property
     def enabled(self):
-        return (self.prefer_active or self.officialese or self.narrator != 'any'
-                or self.reader != 'any' or self.max_sentence_words > 0)
+        return (self.prefer_active or self.officialese or self.detect_repetition
+                or self.narrator != 'any' or self.reader != 'any'
+                or self.max_sentence_words > 0)
 
     @classmethod
     def preset(cls, name):
@@ -107,6 +110,15 @@ _OFFICIALESE_POSTP = {
 }
 # Idiomaattiset virasta/tehtävästä vapauttamisen ilmaukset ("vapautettiin toimesta").
 _IDIOMATIC_TOIMESTA_VERBS = frozenset(('vapauttaa', 'erottaa', 'pidättää', 'irtisanoa'))
+_BLANK_LINE_RE = re.compile(r'\r?\n[ \t]*\r?\n')
+_REPETITION_STOPWORDS = frozenset((
+    'ja', 'mutta', 'sekä', 'kun', 'jos', 'että', 'jotta', 'koska', 'eli', 'tai',
+    'vaan', 'sillä', 'se', 'ne', 'tämä', 'nämä', 'tuo', 'nuo', 'hän', 'he', 'me',
+    'te', 'minä', 'sinä', 'on', 'ovat', 'oli', 'olivat', 'ei', 'en', 'et', 'emme',
+    'ette', 'eivät', 'myös', 'nyt', 'sitten', 'kuitenkin', 'lisäksi', 'siksi',
+    'siis', 'vain', 'jo', 'vielä', 'kuin', 'kuten', 'esim', 'mm', 'kaikki',
+    'moni', 'usea', 'muu', 'joka', 'mikä', 'mitä', 'sitä',
+))
 
 
 def excluded_text(text):
@@ -197,4 +209,57 @@ def check_style(sentence, offset, tokens, voikko, cache, profile):
                                 offset + tok.start, offset + nxt.end,
                                 f'Tyylivinkki: ilmauksen "{tok.text} {nxt.text}" sijaan voi käyttää suoraa verbiä (perusmuoto: "{lv}").', []))
                             break
+    return out
+
+
+def check_repetition(text, sentences_with_tokens, profile):
+    """Kappalekohtainen virkkeiden aloitustoiston tarkistus (opt-in tyylivinkki)."""
+    profile = StyleProfile.from_value(profile)
+    if not profile.detect_repetition or not sentences_with_tokens:
+        return []
+    out = []
+    prev_end = None
+    prev_tail = ''
+    run_word = None
+    run_count = 0
+    for offset, sent_text, tokens in sentences_with_tokens:
+        stripped = sent_text.rstrip()
+        tail = sent_text[len(stripped):]
+        head_len = len(sent_text) - len(sent_text.lstrip())
+        head = sent_text[:head_len]
+        if prev_end is not None:
+            gap = text[prev_end:offset] if 0 <= prev_end <= offset <= len(text) else ''
+            if _BLANK_LINE_RE.search(prev_tail + gap + head):
+                run_word = None
+                run_count = 0
+        prev_end = offset + len(sent_text)
+        prev_tail = tail
+        if excluded_text(sent_text):
+            run_word = None
+            run_count = 0
+            continue
+        first = next((t for t in tokens if t.is_word), None)
+        if first is None:
+            run_word = None
+            run_count = 0
+            continue
+        low = first.lower
+        if (len(low) < 3 or low in _REPETITION_STOPWORDS
+                or any(ch.isdigit() for ch in low)):
+            run_word = None
+            run_count = 0
+            continue
+        if low == run_word:
+            run_count += 1
+        else:
+            run_word = low
+            run_count = 1
+        if run_count >= 3:
+            out.append(Suggestion('STYLE_REPETITION', 'style', 'style',
+                offset + first.start, offset + first.end,
+                f'Tyylivinkki: {run_count}. peräkkäinen virke alkaa sanalla "{low}". '
+                'Harkitse virkkeen aloituksen vaihtelemista; toisto voi olla myös '
+                'harkittu tehokeino.',
+                [],
+            ))
     return out

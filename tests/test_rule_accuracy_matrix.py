@@ -308,6 +308,11 @@ STYLE_MATRIX = {
         'Hakija voi suorittaa maksun verkossa.',
         'Hakija voi maksaa verkossa.',
     ),
+    'STYLE_REPETITION': (
+        StyleProfile(detect_repetition=True),
+        'Raportti kuvaa nykytilan. Raportti vertaa vaihtoehtoja. Raportti suosittaa ratkaisua.',
+        'Raportti kuvaa nykytilan. Vertailu kattaa vaihtoehdot. Suositus esitetään lopussa.',
+    ),
 }
 
 

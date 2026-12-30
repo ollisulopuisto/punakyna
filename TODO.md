@@ -1,5 +1,14 @@
 # TODO
 
+## 2026-12-30 (wave 6): `STYLE_REPETITION` (79 sääntöä), CLI-parannukset, dokumentaatiosynkronointi & Bolt #7
+
+- Tehty 3 rinnakkaisen aliohjelma-agentin avulla (`feat/repetition-cli-and-bolt7`, pinottu PR #80:n päälle):
+  - **`STYLE_REPETITION` (`punakyna/style.py`, `punakyna/pipeline.py`, `tests/test_repetition_style.py`):** opt-in (`detect_repetition=True`), **78 → 79 sääntöä** (`75 verified`, `0 chapter`, `4 engine`). Liputtaa saman kappaleen 3+ peräkkäistä samalla sisältösanalla alkavaa virkettä (56 stopwordia, lainaus/koodi-eristys, kielioppi voittaa).
+  - **CLI & docs (`punakyna/cli.py`, `docs/style-advice.md`, `docs/cli-and-api.md`, `tests/test_cli_wave6.py`):** `-V`/`--version`, `--only-rules`, `--detect-repetition`; päivitetty vanhentunut LibreOffice-profiilimaininta ja HTML-muokkaimen dokumentaatio.
+  - **⚡ Bolt #7 (`punakyna/markdown_mask.py`, `tests/test_mask_perf.py`):** `_scan_inline_code()` uusittu C-tason `str.find`- ja `_RE_BACKTICK_RUN`-pohjaiseksi O(n)-skanneriksi. `scripts/bench.py --rounds 7`: `backtick_runs_100k` `−26,2 %` (`1,35×`), `TODO.md` `−15,4 %`, `README.md` `−9,5 %`, `unclosed_runs_100k` `−78,4 %` (`4,62×`). 100 % tavutarkka pariteetti 24/24 repo-Markdown-tiedostolla.
+  - Korjattu puuttuva `import pytest` tiedostossa `tests/test_report_workbench.py`.
+- Seuraavaksi: odota PR #80:n yhdistämistä, jonka jälkeen tämä pinottu PR voidaan kohdistaa suoraan `main`:iin; harkitse macOS `Punakynä.app` -kytkentöjä tai laajempaa held-out-arviointiaineistoa (`ROADMAP.md` 1).
+
 ## 2026-12-30 (wave 5): interaktiivinen HTML-muokkain, `scripts/bench.py`, erä 7 (78 sääntöä) & Wikipedia-tarkistus
 
 - Tehty 3 rinnakkaisen aliohjelma-agentin + Wikipedia-tarkistuksen avulla (`feat/workbench-bench-and-batch7`):

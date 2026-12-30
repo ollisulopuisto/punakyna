@@ -76,3 +76,90 @@ def test_bare_url_gate_parity_repo_markdown():
         # Merged/unmerged equivalence check via filter_masked_suggestions
         kept = mm.filter_masked_suggestions(suggs, spans)
         assert all(not (s.start < end and start < s.end) for s in kept for start, end in spans)
+
+
+def _ref_scan_inline_code(text):
+    """Reference implementation matching the pre-Bolt-#7 _scan_inline_code algorithm."""
+    spans = []
+    n = len(text)
+    pos = 0
+    while pos < n:
+        nl = text.find('\n', pos)
+        line_end = n if nl < 0 else nl
+        first_bt = text.find('`', pos, line_end)
+        if first_bt >= 0:
+            runs = []
+            by_len = {}
+            p = first_bt
+            while p < line_end:
+                q = p
+                while q < line_end and text[q] == '`':
+                    q += 1
+                rlen = q - p
+                by_len.setdefault(rlen, []).append(len(runs))
+                runs.append((p, rlen))
+                p = text.find('`', q, line_end)
+                if p < 0:
+                    break
+            next_ptr = {}
+            i = 0
+            while i < len(runs):
+                rstart, rlen = runs[i]
+                lst = by_len[rlen]
+                pi = next_ptr.get(rlen, 0)
+                while pi < len(lst) and lst[pi] <= i:
+                    pi += 1
+                if pi < len(lst):
+                    close_idx = lst[pi]
+                    spans.append((rstart, runs[close_idx][0] + rlen))
+                    next_ptr[rlen] = pi + 1
+                    i = close_idx + 1
+                else:
+                    next_ptr[rlen] = pi
+                    i += 1
+        pos = n if nl < 0 else nl + 1
+    return spans
+
+
+def test_inline_code_scanner_parity_edge_cases_and_repo():
+    unclosed_100k = ''.join(('`' * k + 'x') for k in range(1, 455))[:102400]
+    adv_line = ' '.join(('`x`', '``yy``', '```zzz```', '````w', '`a ', '``b ', '`````c````` ')) + '\n'
+    backtick_runs_100k = (adv_line * ((102400 // len(adv_line)) + 1))[:102400]
+    cases = [
+        '',
+        'no backticks here',
+        '`',
+        '``',
+        '```',
+        '`unclosed',
+        '``unclosed',
+        '```unclosed',
+        '`a`',
+        '`a` `b` `c',
+        '`` `code` ``',
+        '``` `` `x` `` ```',
+        '````w `a ``b `````c````` ',
+        '````w `a ``b `````c`````',
+        '`a ``b ```c `b`` `a`',
+        '``a `b` ``c`',
+        '```a `b` ``c`` `d```',
+        '`a\r\n`b`',
+        'eka `koodi` \r\ntoka `` `sisällä` ``\r\n',
+        'äöå 😀 `emoji 🚀 ja ääkköset` ✅ `` ``ä`` ``',
+        backtick_runs_100k,
+        unclosed_100k,
+    ]
+    root = Path(__file__).resolve().parent.parent
+    cases.extend(p.read_text(encoding='utf-8') for p in sorted(root.rglob('*.md')) if '.git' not in p.parts)
+
+    for text in cases:
+        got = []
+        mm._scan_inline_code(text, lambda a, b, out=got: out.append((a, b)))
+        expected = _ref_scan_inline_code(text)
+        assert got == expected, f'mismatch on len={len(text)} sample={text[:60]!r}'
+        masked, spans = mm.mask_markdown_with_spans(text)
+        assert len(masked) == len(text)
+        assert masked.count('\n') == text.count('\n')
+        assert masked.count('\r') == text.count('\r')
+        for s, e in expected:
+            assert (s, e) in spans

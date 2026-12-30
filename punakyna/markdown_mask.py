@@ -24,6 +24,7 @@ _RE_BARE_URL = re.compile(
     r'/[^\s<>"\'()\[\]`]*'
 )
 _RE_BARE_URL_GATE = re.compile(r'\.[a-zA-Z]{2,}/')
+_RE_BACKTICK_RUN = re.compile(r'`+')
 _HOST_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-'
 
 
@@ -94,50 +95,63 @@ def _scan_inline_code(text, add):
     """O(n) rivikohtainen inline-koodiskanneri (tukee sisäkkäisiä backtick-pituuksia)."""
     n = len(text)
     pos = 0
+    find = text.find
+    finditer = _RE_BACKTICK_RUN.finditer
     while pos < n:
-        nl = text.find('\n', pos)
+        bt = find('`', pos)
+        if bt < 0:
+            break
+        nl = find('\n', bt)
         line_end = n if nl < 0 else nl
-        first_bt = text.find('`', pos, line_end)
-        if first_bt >= 0:
-            runs = []
-            by_len = {}
-            p = first_bt
-            while p < line_end:
-                q = p
-                while q < line_end and text[q] == '`':
-                    q += 1
-                rlen = q - p
-                ridx = len(runs)
-                runs.append((p, rlen))
-                lst = by_len.get(rlen)
-                if lst is None:
-                    by_len[rlen] = [ridx]
-                else:
-                    lst.append(ridx)
-                p = text.find('`', q, line_end)
-                if p < 0:
+        next_pos = n if nl < 0 else nl + 1
+        # Fast path: single-backtick-only line (no '``') pairs greedily in pure C.
+        if find('``', bt, line_end) < 0:
+            p = find('`', bt + 1, line_end)
+            while p >= 0:
+                add(bt, p + 1)
+                bt = find('`', p + 1, line_end)
+                if bt < 0:
                     break
-            if len(runs) >= 2:
-                next_ptr = {}
-                i = 0
-                nr = len(runs)
-                while i < nr:
-                    rstart, rlen = runs[i]
-                    lst = by_len[rlen]
-                    pi = next_ptr.get(rlen, 0)
-                    ll = len(lst)
-                    while pi < ll and lst[pi] <= i:
-                        pi += 1
-                    next_ptr[rlen] = pi
-                    if pi < ll:
-                        close_idx = lst[pi]
-                        cstart, _ = runs[close_idx]
-                        add(rstart, cstart + rlen)
-                        next_ptr[rlen] = pi + 1
-                        i = close_idx + 1
-                    else:
-                        i += 1
-        pos = n if nl < 0 else nl + 1
+                p = find('`', bt + 1, line_end)
+            pos = next_pos
+            continue
+        open_len = 0
+        open_start = 0
+        buf_s = buf_e = buf_l = None
+        for m in finditer(text, bt, line_end):
+            s, e = m.span()
+            rl = e - s
+            if not open_len:
+                open_len = rl
+                open_start = s
+            elif rl == open_len:
+                add(open_start, e)
+                open_len = 0
+                buf_s = None
+            elif buf_s is None:
+                buf_s, buf_e, buf_l = [s], [e], [rl]
+            else:
+                buf_s.append(s)
+                buf_e.append(e)
+                buf_l.append(rl)
+        if buf_s is not None and len(buf_s) >= 2:
+            nb = len(buf_s)
+            nxt = [-1] * nb
+            last = {}
+            for idx, rl in enumerate(buf_l):
+                prev = last.get(rl)
+                if prev is not None:
+                    nxt[prev] = idx
+                last[rl] = idx
+            k = 0
+            while k < nb:
+                j = nxt[k]
+                if j >= 0:
+                    add(buf_s[k], buf_e[j])
+                    k = j + 1
+                else:
+                    k += 1
+        pos = next_pos
 
 
 def _scan_indented_code(text, add, fenced_ranges):
