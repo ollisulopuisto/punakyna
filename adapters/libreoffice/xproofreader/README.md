@@ -45,6 +45,27 @@ The packaging workflow is manual-only. Do not run builds or upload artifacts
 until account-wide storage cost clearance is established. Standard public
 runner compute being free does not establish free artifact storage.
 
+### Rebuilding `voikko-fi` 2.6 from source (upstream reference)
+
+CI here does **not** re-compile `voikko-fi` from source: it copies the
+dictionary installed by Homebrew's `libvoikko` formula and distributes the
+pinned corresponding-source tarball alongside the package. To rebuild the
+unweighted VFST dictionary from the upstream `voikko-fi 2.6` source archive:
+
+- **Dependencies:** `libvoikko` installed first (provides `voikkovfstc`),
+  `foma` (the lexical compiler CLI; headers/libs not required), `python3`,
+  and GNU `make`.
+- **Build & install:**
+
+  ```sh
+  make vvfst
+  make vvfst-install DESTDIR=/path/to/voikko-root
+  ```
+
+- **Output layout:** format 5 dictionary under `5/mor-standard` (matching
+  `bundle/native/dict/5/mor-standard` in the OXT and `Resources/voikko/dict/5/mor-standard`
+  in `Punakynä.app`).
+
 ## Legacy developer server path
 
 For development only: install libvoikko and its Finnish dictionary, run

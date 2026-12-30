@@ -23,15 +23,70 @@ b) Tarkka-Origin CORS + todennettu enrollment HTTP-rajapinnassa:
 
 ## Manifestin sijainnit (käyttäjätaso, ei pääkäyttäjää)
 
-- Chrome macOS: ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/fi.punakyna.host.json
-- Firefox macOS: ~/Library/Application Support/Mozilla/NativeMessagingHosts/fi.punakyna.host.json
-- Chrome Linux: ~/.config/google-chrome/NativeMessagingHosts/
-- Firefox Linux: ~/.mozilla/native-messaging-hosts/
+- Chrome macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/fi.punakyna.host.json`
+- Chromium macOS: `~/Library/Application Support/Chromium/NativeMessagingHosts/fi.punakyna.host.json`
+- Firefox macOS: `~/Library/Application Support/Mozilla/NativeMessagingHosts/fi.punakyna.host.json`
+- Chrome Linux: `~/.config/google-chrome/NativeMessagingHosts/`
+- Chromium Linux: `~/.config/chromium/NativeMessagingHosts/`
+- Firefox Linux: `~/.mozilla/native-messaging-hosts/`
 
-Manifestissa path osoittaa native_host.py:hen ja allowed_origins/
-allowed_extensions TÄSMÄLLEEN rekisteröidyn laajennuksen tunnukseen.
-Käyttäjä ei ole vielä hyväksynyt rekisteröintiä: manifestia ei kirjoiteta
-ennen hyväksyntää.
+## Selainkohtaiset manifestiavaimet
+
+Tiedosto `fi.punakyna.host.json` on vain malli. Todellisessa asennuksessa
+selaimelle sallitaan vain sen oma avain (toisen selaimen avain hylätään
+tuntemattomana kenttänä):
+
+- **Chrome / Chromium**: vain `allowed_origins` muodossa
+  `["chrome-extension://<32-merkkinen-a-p-tunnus>/"]` — EI `allowed_extensions`-avainta.
+- **Firefox**: vain `allowed_extensions` muodossa
+  `["punakyna@esimerkki.invalid"]` (tai `{UUID}`) — EI `allowed_origins`-avainta.
+
+Manifestissa `path` osoittaa absoluuttisena polkuna suoritettavaan
+`native_host.py`-tiedostoon.
+
+## Asennus ja käyttöönotto (`install_manifest.py`)
+
+1. Varmista, että isäntäskripti on suoritettava (repo asettaa tämän valmiiksi):
+   ```sh
+   chmod +x adapters/browser/native_host.py
+   ```
+
+2. Luo sovelluskohtainen tunnus API-palvelinta varten ja anna sen nimi
+   `PUNAKYNA_APP`-ympäristömuuttujassa (ilman muuttujaa `native_host.py`
+   käyttää perustunnusta taaksepäin yhteensopivasti):
+   ```sh
+   python -m punakyna --enroll-app selain
+   ```
+
+3. Esikatsele manifesti (`install_manifest.py` ei kirjoita levylle ilman
+   `--install`-lippua):
+   ```sh
+   # Chrome / Chromium (32 pientä merkkiä väliltä a-p)
+   python3 adapters/browser/install_manifest.py \
+     --browser chrome \
+     --id abcdefghijklmnopabcdefghijklmnop
+
+   # Firefox (sähköpostimuotoinen tunnus tai {UUID})
+   python3 adapters/browser/install_manifest.py \
+     --browser firefox \
+     --id punakyna@esimerkki.invalid
+   ```
+
+4. Kun hyväksyt rekisteröinnin, kirjoita manifesti profiilihakemistoon
+   `--install`-lipulla:
+   ```sh
+   python3 adapters/browser/install_manifest.py \
+     --browser chrome \
+     --id abcdefghijklmnopabcdefghijklmnop \
+     --install
+   ```
+
+   Muut liput:
+   - `--host-path POLKU`: oma polku `native_host.py`-skriptiin (oletus: viereinen tiedosto, ratkaistaan absoluuttiseksi ja olemassaolo tarkistetaan).
+   - `--target-dir HAKEMISTO`: kirjoitushakemiston ohitus (testaus / mukautettu profiili).
+   - `--force`: salli olemassa olevan `fi.punakyna.host.json`-tiedoston ylikirjoittaminen.
+
+   Peruutus: poista `<target-dir>/fi.punakyna.host.json`.
 
 ## Protokollaviestit (`native_host.py`)
 

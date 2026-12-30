@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **App-side #5 (native integrations, packaging & CI) + #3/#6 doc refresh:**
+  - **macOS `Punakyna.service` (`adapters/macos/Punakyna.service/`, `tests/test_macos_spellserver.py`):**
+    Added `@objc(PunakynaSpellDelegate)` + `NSSpellServerDelegate` conformance,
+    matched `NSSpellServer.h` signatures, kept `delegate` alive via
+    `withExtendedLifetime(delegate)`, added valid `Info.plist` (`plutil -lint: OK`),
+    and documented compile/typecheck steps. Passes
+    `swiftc -parse-as-library -typecheck -warnings-as-errors` (Apple Swift 6.1.2,
+    zero warnings). Interactive Spelling-panel runtime check still pending.
+  - **Browser packaging (`adapters/browser/`, `tests/test_browser_manifest.py`):**
+    Set `chmod +x` on `native_host.py`, added stdlib-only
+    `install_manifest.py` (separate Chrome/Chromium `allowed_origins` vs
+    Firefox `allowed_extensions`, strict ID validation, dry-run stdout default,
+    exclusive-create `--install` / atomic `--force`), and updated stale READMEs.
+  - **macOS packaging/CI & docs (`.github/workflows/macos-app.yml`, `.github/workflows/build-full-oxt.yml`, `packaging/macos/build_app.py`, `adapters/libreoffice/xproofreader/README.md`, `docs/macos-integration.md`, `docs/research.md`, `tests/test_macos_packaging_fixes.py`):**
+    Added `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true` to both workflows, passed
+    `--no-dmg` before notarization, included `build-recipe/`/`SOURCES-README.md`/`licenses/`
+    in `Punakyna-corresponding-sources.tar.gz`, cleaned up unused `glob` and
+    unclosed `open()`, bumped `build-full-oxt.yml` to `actions/checkout@v6`,
+    removed redundant `collect.stage_dylibs()` call in `build_app.py`, added
+    `voikko-fi 2.6` source build docs, refreshed `docs/macos-integration.md`,
+    and recorded Kotus *Nykysuomen sanalista* **CC BY 4.0** licensing in
+    `docs/research.md`.
+
 - **App-side #7 (cold `voikko.suggest()`) & #6 (per-app enrollment proper):**
   - **Cold `voikko.suggest()` (`punakyna/pipeline.py`, `tests/test_cold_suggest.py`, `tests/test_pipeline_perf.py`):**
     Added `_skip_suggest(w)` skipping `voikko.suggest()` (not `voikko.spell()`)

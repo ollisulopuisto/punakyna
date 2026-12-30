@@ -120,8 +120,14 @@ vain jos puhdas teksti jaa rauhaan.
   yleiskielellinen mutta sietää puhekielen vakiintuneet muodot
   (esim. "me ollaan"). Kielitoimiston sanakirja[^ktk] ja VISK[^visk]
   ovat normilähteet; epävarmoissa tapauksissa ei liputeta.
-- Yhdyssanavirheet vaativat sanastoresurssin (Kielitoimiston sanakirjan
-  taivutustieto ei ole vapaasti lisensoitu - selvittämättä).
+- Yhdyssanavirheet vaativat sanastoresurssin. Kotuksen
+  *Nykysuomen sanalista* (hakusanat, sanaluokat ja taivutustyypit) on
+  julkaistu **CC BY 4.0** -lisenssillä (edellyttää lähteen mainintaa);
+  varsinaisesta täydellisestä *Kielitoimiston sanakirjasta*
+  esimerkkilauseineen ei ole ladattavaa avointa XML-pakettia.
+  Voikko-ekosysteemin `voikko-fi`-sanasto (pohjautuen Joukahainen-sanastoon,
+  GPL) tarjoaa vapaan morfologisen perustan, jota voidaan täydentää
+  CC BY 4.0 -sanalistalla asianmukaisin attribuutioin.
 
 [^voikko]: Voikko - vapaat suomen kielen tarkistusohjelmat,
     https://voikko.puimula.org/ (libvoikko 4.3.3, 2025; voikko-fi 2.6,

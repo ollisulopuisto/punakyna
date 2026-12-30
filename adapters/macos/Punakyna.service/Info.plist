@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fi</string>
+	<key>CFBundleExecutable</key>
+	<string>Punakyna</string>
+	<key>CFBundleIdentifier</key>
+	<string>fi.punakyna.spellserver</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Punakyna</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.32</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.32</string>
+	<key>LSBackgroundOnly</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>PunakynaSpellDelegate</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSExecutable</key>
+			<string>Punakyna</string>
+			<key>NSLanguages</key>
+			<array>
+				<string>fi</string>
+			</array>
+			<key>NSPortName</key>
+			<string>Punakyna</string>
+			<key>NSServiceDescription</key>
+			<string>Punakynä Finnish NSSpellCheckerService (NSSpellServer)</string>
+			<key>NSSpellChecker</key>
+			<string>Punakynä</string>
+		</dict>
+	</array>
+</dict>
+</plist>

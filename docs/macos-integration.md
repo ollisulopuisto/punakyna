@@ -39,7 +39,25 @@ Apple paikkasi itse API:n. Kolmannen osapuolen palvelinten tulee silti
 pitää delegaattipinta minimissä: ei tiedostopolkujen tulkintaa
 pyynnöistä, vain merkkijonojen tarkistus. Lähde: wts.dev/posts/dirtydict/
 
-## Ehdotettu arkkitehtuuri (EI vielä toteutettu, ei Mac-testiä)
+## Nykyinen toteutus: itsenäinen `Punakynä.app` + suunniteltu `Punakyna.service`
+
+### Toteutettu: `packaging/macos/Punakynä.app` (isännöidylle sovellukselle)
+
+Standalone-paketti `Punakynä.app` (Apple Silicon, arm64) on toteutettu
+hakemistossa `packaging/macos/` (`build_app.py`, `launcher.c`) ja rakennetaan
+`.github/workflows/macos-app.yml`-työnkululla (Developer ID -allekirjoitus,
+notarointi, staplaus ja build provenance -attested DMG).
+
+- Käynnistin `Contents/MacOS/punakyna` on käännetty Mach-O-binaari, joka
+  asettaa mukana pakatun `libvoikko`:n ja sanaston ympäristömuuttujat ja
+  käynnistää sulautetun Pythonin (`-I -B -m punakyna`).
+- Isäntäsovellus (esim. Postilaatikko) kutsuu prosessia komennoilla
+  `punakyna --serve --port 0 --token-stdin --exit-with-parent`:
+  silmukkaosoitteen HTTP-palvelin satunnaisporttiin, bearer-tunnus stdinistä
+  ja automaattinen sammutus isäntäprosessin päättyessä.
+- Tämä polku EI rekisteröi järjestelmänlaajuista `NSSpellServer`-palvelua.
+
+### Ehdotettu (EI vielä toteutettu, ei Mac-testiä): `Punakyna.service`
 
 Punakyna.service (~ Library/Services, käyttäjän hyväksynnällä):
 - Ohut Swift/ObjC-isäntä: NSSpellServer-delegaatti, joka kutsuu
@@ -56,6 +74,5 @@ Punakyna.service (~ Library/Services, käyttäjän hyväksynnällä):
 - Asennus: kopioi bundle ~/Library/Services + uudelleenkirjautuminen /
   NSUpdateDynamicServices. Ei tehdä ilman käyttäjän lupaa.
 
-Avoimet: kieliopin checkGrammar-delegaatin toimivuus nyky-macOS:lla
-(historiallinen kaatuminen), notarointi/allekirjoitus (maksullinen
-kehittäjätili?), hiekkalaatikon rajat.
+Avoimet (`Punakyna.service`): kieliopin checkGrammar-delegaatin toimivuus
+nyky-macOS:lla (historiallinen kaatuminen), hiekkalaatikon rajat.
