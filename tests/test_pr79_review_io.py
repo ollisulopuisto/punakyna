@@ -205,6 +205,7 @@ def test_api_non_ascii_bearer_returns_401(monkeypatch):
 
 
 @pytest.mark.parametrize('payload', [
+    b'[' * 40 + b']' * 40,
     b'[' * 60000 + b']' * 60000,
     b'{"a":' * 60000 + b'1' + b'}' * 60000,
 ])
@@ -222,6 +223,23 @@ def test_api_deeply_nested_json_returns_400_close(monkeypatch, payload):
     assert data == {'error': 'liian syvä JSON'}
     assert headers.get('connection') == 'close'
     assert handler.close_connection is True
+
+
+def test_api_brackets_inside_text_string_are_allowed(monkeypatch):
+    srv = _make_server(monkeypatch)
+    import json as _json
+    # Escaped quote + 60 brackets inside string value must not trip depth guard.
+    payload = _json.dumps({'text': 'heippa \\"' + '[' * 60 + ']' * 60}).encode('utf-8')
+    req = _build_req(
+        'POST', '/check',
+        {'Host': '127.0.0.1:8377', 'Connection': 'close',
+         'Content-Type': 'application/json', 'Content-Length': str(len(payload))},
+        payload,
+    )
+    _handler, raw = _send_raw(srv, req)
+    status, _headers, data = _parse_single_response(raw)
+    assert status == 200
+    assert 'suggestions' in data
 
 
 # ---------------------------------------------------------------------------

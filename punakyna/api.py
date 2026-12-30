@@ -36,7 +36,34 @@ MAX_BODY = 1024 * 1024  # 1 MB
 MAX_TEXT = 200_000      # merkkiä
 MAX_IGNORE_WORDS = 500
 MAX_IGNORE_RULES = 200
+MAX_JSON_DEPTH = 32
 _VALID_SEVS = frozenset(('error', 'warning', 'style', 'info'))
+
+
+def _exceeds_json_depth(raw: bytes, limit: int = MAX_JSON_DEPTH) -> bool:
+    """True if JSON container nesting exceeds limit (ignores brackets inside strings)."""
+    if raw.count(b'[') + raw.count(b'{') <= limit:
+        return False
+    depth = 0
+    in_str = False
+    esc = False
+    for b in raw:
+        if in_str:
+            if esc:
+                esc = False
+            elif b == 0x5C:  # backslash
+                esc = True
+            elif b == 0x22:  # quote
+                in_str = False
+        elif b == 0x22:
+            in_str = True
+        elif b in (0x7B, 0x5B):  # { [
+            depth += 1
+            if depth > limit:
+                return True
+        elif b in (0x7D, 0x5D) and depth > 0:  # } ]
+            depth -= 1
+    return False
 READ_TIMEOUT = 30       # s, rungon luvun aikakatkaisu
 DEFAULT_MAX_WORKERS = 4  # samanaikaiset tarkistukset; ylimääräiset jonottavat
 MAX_CONNECTIONS = 32     # aktiiviset yhteydet; ylimeneville 503 + sulku
@@ -248,8 +275,11 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
                 self._drain_available()
                 self.close_connection = True
                 return self._send(413, {'error': 'liian suuri pyyntö'}, close=True)
+            raw_body = self.rfile.read(length) or b'{}'
+            if _exceeds_json_depth(raw_body):
+                return self._send(400, {'error': 'liian syvä JSON'}, close=True)
             try:
-                payload = json.loads(self.rfile.read(length) or b'{}')
+                payload = json.loads(raw_body)
                 text = payload['text']
                 if not isinstance(text, str):
                     raise TypeError
