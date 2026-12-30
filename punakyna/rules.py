@@ -201,7 +201,11 @@ _RE_PCT_UNIT = re.compile(r'(?<![a-zåäöA-ZÅÄÖ/])(%)[ \t\u00a0]*-(' + _PCT_
 _RE_PERCENT = re.compile(r'(?<![\w.,/%\-\u2212])([\u2212-]?\d+(?:,\d+)?)(%)(?!\w|:(?:' + _PCT_COMP_SUFS + r')(?![a-zåäö]))', re.I)
 _RE_CURRENCY = re.compile(r'(?<![\w.,/-])(\d+(?:,\d+)?)([€$£])(?![\w])')
 _RE_CURRENCY_PRE = re.compile(r'(?<![\w.,/\-])([€£])[ \t\u00a0]?((?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?(?:[\u2013\-](?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:,\d+)?)?)(?![\w/\-]|,\d|\.\d)')
-_RE_UNIT_SP = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)(kg|mg|cm|mm|km|dl|cl|ml|ms|min|kW|MW|kHz|MHz|GHz|Hz|dB|°C|m²|m³|m2|m3|m|l|g|V)(?!\w)')
+# HUOM: m2/m3 eivat ole tassa alternaatissa. Ne kuuluvat TYPO_UNIT_POWERille
+# (_RE_UNIT_POWER), ja jos molemmat saannöt osuvat samaan jaksoon, syntyy kaksi
+# paallekkaista ehdotusta: hyvaksy-kaikki valitsee warningin ("50 m2") ja
+# jattaa ylaindeksin tekematta. Yksi saanto per jaksotus.
+_RE_UNIT_SP = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)(kg|mg|cm|mm|km|dl|cl|ml|ms|min|kW|MW|kHz|MHz|GHz|Hz|dB|°C|m²|m³|m|l|g|V)(?!\w)')
 _POWER_SUP = {'2': '\u00b2', '3': '\u00b3'}
 _RE_UNIT_POWER = re.compile(r'(?<![\w.,/\-\u2212])([\u2212-]?\d+(?:,\d+)?)[ \t\u00a0]*(cm|mm|km|dm|m)([23])(?!\w)')
 _RE_UNIT_NODOT = re.compile(r'(?<![\w.,/\-])(\d+(?:,\d+)?[ \t\u00a0]+)(kg|cm|mm|km|dl|cl|ml|kpl)\.(?=[ \t]+[a-zåäö]|[,;:)])')
@@ -226,7 +230,23 @@ _RE_DATE_ISO = re.compile(r'(?<![\w/.-])(\d{4})-(\d{2})-(\d{2})(?![\w/-]|[ T]\d{
 _RE_DATE_SLASH = re.compile(r'(?<![\w/.])(\d{1,2})/(\d{1,2})/(\d{4})(?![\w/])')
 _RE_ELLIPSIS_DOTS = re.compile(r'(?<!\.)\.{4,5}(?!\.)')
 _RE_DOUBLE_DOT = re.compile(r'(?<![./\\\[({<])\.\.(?![./\\\]}>])')
-_RE_BLANK_BEFORE = re.compile(r'[:_]\s*$')
+# Etuliiketarkistus ("Nimi: ..") tehdaan rajatulla taaksepäin skannauksella.
+# Sita ei saa korvata regexilla muodossa _RE.search(text[:m.start()]): se
+# viipaloi koko etuliitteen jokaiselle osumalle ja tekee ajosta O(n^2).
+_BLANK_LOOKBEHIND = 256
+
+
+def _blank_before(text, pos):
+    """Onko kohdan pos edessa kaksoispiste tai alaviiva (valilyonnit valissa)?"""
+    i = pos - 1
+    limit = pos - _BLANK_LOOKBEHIND
+    if limit < 0:
+        limit = 0
+    while i >= limit and text[i].isspace():
+        i -= 1
+    return i >= 0 and text[i] in ':_'
+
+
 _RE_COLON_SP = re.compile(r'(?<![\w/:])([a-zåäö]{3,}):([a-zåäö]{3,}(?:-[a-zåäö]+)*)(?![\w/:])')
 _CSS_PSEUDO = _fs('focus hover active visited checked disabled enabled empty root before after first last valid invalid target required optional placeholder selection link focus-visible focus-within')
 _FI_COLON_SUFFIXES = _fs('ssa ssä sta stä lla llä lta ltä lle ksi tta ttä oon een iin aan ään hyn hun hon hen hin hön han hän ia iä ita itä ien iden itten ihin illa illä ilta iltä ille issa issä ista istä ina inä iksi ine kin kaan kään mme nne nsa nsä')
@@ -781,13 +801,13 @@ def _check_fulltext_typo(text, offset, has_digit):
         out += [Suggestion('TYPO_ELLIPSIS_DOTS', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Kolme pistettä merkitään tarkalleen kolmella pisteellä ("…"), ei neljällä tai useammalla.', ['\u2026'])
                 for m in _RE_ELLIPSIS_DOTS.finditer(text)
-                if not _RE_BLANK_BEFORE.search(text[:m.start()])]
+                if not _blank_before(text, m.start())]
     if '..' in text:
         out += [Suggestion('TYPO_DOUBLE_DOT', 'style', 'warning', offset + m.start(), offset + m.end(),
                            'Kahden pisteen sijaan käytetään yhtä pistettä (".") tai kolmea pistettä ("…").', ['.'])
                 for m in _RE_DOUBLE_DOT.finditer(text)
                 if not _url_or_email(text, m.start(), m.end())
-                and not _RE_BLANK_BEFORE.search(text[:m.start()])
+                and not _blank_before(text, m.start())
                 and not (m.start() > 0 and text[m.start() - 1].isalnum() and m.end() < len(text) and text[m.end()].isalnum())]
     if ':' in text:
         out += [Suggestion('TYPO_COLON_SPACE', 'style', 'warning', offset + m.start(), offset + m.end(),

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **PR #80 review fixes (Round 2, `2d3815b`):**
+  - **CI red fixed:** `tests/test_report_workbench.py` calls `pytest.skip('node puuttuu')`
+    but never imported `pytest` (ruff `F821`), which is the step that failed run
+    `52775967592`; on a machine without `node` the test raised `NameError` instead
+    of skipping.
+  - **One suggestion per span for `m2`/`m3`:** `m2|m3` left `_RE_UNIT_SP`, so tight
+    `50m2` no longer produces both `TYPO_UNIT_SPACE` (`50 m2`) and `TYPO_UNIT_POWER`
+    (`50 m²`). Accept-all now converges in a single pass.
+  - **Linear prefix check in `_check_fulltext_typo`:** the per-match
+    `_RE_BLANK_BEFORE.search(text[:m.start()])` slice (O(n²): 616.6 ms for 8000 `..`
+    matches) is replaced by a bounded backward scan (`_blank_before`), 13.4 ms for
+    the same input.
+  - **`scripts/bench.py` reproducibility:** missing corpus files are reported
+    (`metadata.warnings` + stderr) instead of dropped silently, and
+    `metadata.git_dirty` marks runs made on an uncommitted tree.
+  - **Workbench dead ends:** **Tyhjennä** is enabled whenever there is something to
+    reset, including rows whose span is invalid, and `j`/`k`/`a`/`i` no longer fire
+    while a button or link has focus.
+
 - **Interactive HTML editing workbench, reproducible `scripts/bench.py`, and Verified Rules Batch 7 (78 total: 74 `verified`):**
   - **Interactive offline HTML workbench (`punakyna/report.py`, `tests/test_report_workbench.py`):**
     Upgraded `--html` output into a zero-dependency, XSS-safe editing workbench

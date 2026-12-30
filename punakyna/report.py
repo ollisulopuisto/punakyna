@@ -243,7 +243,9 @@ _WORKBENCH_JS = """
       counterEl.textContent = 'Hyväksytty ' + accepted.size + ' / ' + replaceable.length + ' · Ohitettu ' + ignored.size;
     }
     if (acceptAllBtn) acceptAllBtn.disabled = replaceable.length === 0;
-    if (clearAllBtn) clearAllBtn.disabled = (suggestions.length === 0 || (accepted.size === 0 && ignored.size === 0));
+    // Tyhjennä on käytettävissä aina kun nollattavaa on: myös rivit, joilla ei ole
+    // kelvollista jaksotusta, voi ohittaa, eikä payload silloin kanna yhtään ehdotusta.
+    if (clearAllBtn) clearAllBtn.disabled = (accepted.size === 0 && ignored.size === 0);
 
     acceptBtnById.forEach(function (btn, id) {
       var item = byId.get(id);
@@ -439,8 +441,13 @@ _WORKBENCH_JS = """
     if (!el) return false;
     var tag = el.tagName ? el.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    // Painikkeella tai linkilla fokusoituna näppäimet kuuluvat kontrollille:
+    // j/k/a/i eivät saa kaapata niitä (esim. Enter tai välilyönti).
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
     if (el.isContentEditable) return true;
-    if (typeof el.closest === 'function' && el.closest('[contenteditable="true"]')) return true;
+    if (typeof el.closest !== 'function') return false;
+    if (el.closest('[contenteditable="true"]')) return true;
+    if (el.closest('button, a, [role="button"]')) return true;
     return false;
   }
 

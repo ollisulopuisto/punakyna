@@ -1,5 +1,12 @@
 # Agent instructions
 
+- 2026-12-30 (PR #80 review fixes, red-first on top of `2d3815b`):
+  - **`TYPO_UNIT_POWER` vs `TYPO_UNIT_SPACE` (`punakyna/rules.py`):** `m2|m3` removed from `_RE_UNIT_SP`; tight `50m2` yields exactly one suggestion and accept-all converges in one pass (`50 m²`).
+  - **`_check_fulltext_typo` linear (`punakyna/rules.py`):** per-match `_RE_BLANK_BEFORE.search(text[:m.start()])` (O(n²), 616.6 ms / 8000 matches) replaced by the bounded `_blank_before()` backward scan (13.4 ms / 8000).
+  - **`scripts/bench.py`:** `_read_repo_md_files()` reports missing corpus files (`metadata.warnings` + stderr) and `_detect_git_state()` records `metadata.git_dirty`.
+  - **Workbench (`punakyna/report.py`):** **Tyhjennä** no longer dead-ends when every span is invalid; `j`/`k`/`a`/`i` no longer fire while a button or link has focus.
+  - **Tests:** `tests/test_report_workbench.py` imports `pytest` (the `F821` that reddened CI); every fix above has a red-first test.
+
 - 2026-12-30 (wave 4 parallel subagent build on top of `feat/batch-66-rules`; `.git` read-only in sandbox):
   - **Batch 6 verified rules (`tests/test_batch6_rules.py`, 76 rules: 72 `verified`, 0 `chapter`, 4 `engine`):** added `STYLE_PERCENT_UNIT`, `TYPO_UNIT_NO_DOT`; expanded `PERFECT_PASSIVE_PARTICIPLE` (38 → **60** verbs), `TYPO_NUM_HYPHEN` (29 → **60** stems), `TYPO_SANAPARI` (52 → **62** pairs), `SV_NUMBER_NONOLLA` (`sekä...että` + non-`olla` sg3), `TYPO_CURRENCY_ORDER` (`£`), `TYPO_DEGREE_SPACE` (angle degrees). Synced `test_rule_accuracy_matrix.py`.
   - **Bolt #6 (`punakyna/markdown_mask.py`, `tests/test_mask_perf.py`):** anchored `_RE_BARE_URL` on `_RE_BARE_URL_GATE.finditer()` + tightened `_RE_FOOTNOTE_DEF` gate (`1.80×–5.67×` faster across repo Markdown files; 100% parity).

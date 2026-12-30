@@ -222,22 +222,61 @@ def _detect_cpu() -> str:
     return platform.processor() or platform.machine() or 'unknown'
 
 
-def _detect_git_sha() -> str | None:
+def _detect_git_state(cwd: Path | None = None) -> Dict[str, Any]:
+    """Palauta HEAD ja tieto siita, onko tyopuu likainen.
+
+    Ilman dirty-lippua ajotunnisteet valehtelevat: ajot commitoimattomalla
+    koodilla nayttavat samalta kuin puhtaan HEADin ajot.
+    """
+    workdir = Path(cwd) if cwd is not None else ROOT
+    state: Dict[str, Any] = {'sha': None, 'dirty': None}
     try:
         proc = subprocess.run(
             ['git', 'rev-parse', 'HEAD'],
-            cwd=str(ROOT),
+            cwd=str(workdir),
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
         if proc.returncode == 0:
-            sha = proc.stdout.strip()
-            return sha or None
+            state['sha'] = proc.stdout.strip() or None
+        else:
+            return state
+        status = subprocess.run(
+            ['git', 'status', '--porcelain'],
+            cwd=str(workdir),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if status.returncode == 0:
+            state['dirty'] = bool(status.stdout.strip())
     except Exception:
         pass
-    return None
+    return state
+
+
+def _detect_git_sha(cwd: Path | None = None) -> str | None:
+    return _detect_git_state(cwd)['sha']
+
+
+def _read_repo_md_files() -> Tuple[Dict[str, str], List[str]]:
+    """Lue REPO_MD_FILES ja palauta (sisalto, varoitukset).
+
+    Puuttuva tiedosto ei saa kadota hiljaa: se pudottaisi benchmarkin
+    raportista ilman mitaan merkintaa.
+    """
+    texts: Dict[str, str] = {}
+    warnings: List[str] = []
+    for rel in REPO_MD_FILES:
+        p = ROOT / rel
+        if p.is_file():
+            texts[rel] = p.read_text(encoding='utf-8')
+        else:
+            warnings.append(f'corpus file missing, benchmark skipped: {rel}')
+    return texts, warnings
 
 
 def _detect_libvoikko_version(lib: Any) -> str | None:
@@ -258,7 +297,13 @@ def _time_ms(fn) -> Tuple[float, Any]:
     return (time.perf_counter() - t0) * 1000.0, res
 
 
-def collect_metadata(args: argparse.Namespace, rounds: int, libvoikko_version: str | None) -> Dict[str, Any]:
+def collect_metadata(
+    args: argparse.Namespace,
+    rounds: int,
+    libvoikko_version: str | None,
+    warnings: Sequence[str] = (),
+) -> Dict[str, Any]:
+    git_state = _detect_git_state()
     return {
         'timestamp': datetime.now(timezone.utc).isoformat(),
         'os': platform.platform(),
@@ -268,7 +313,9 @@ def collect_metadata(args: argparse.Namespace, rounds: int, libvoikko_version: s
         'cpu_count': os.cpu_count(),
         'python_version': platform.python_version(),
         'libvoikko_version': libvoikko_version,
-        'git_sha': _detect_git_sha(),
+        'git_sha': git_state['sha'],
+        'git_dirty': git_state['dirty'],
+        'warnings': list(warnings),
         'args': {
             'quick': bool(args.quick),
             'rounds': rounds,
@@ -277,7 +324,7 @@ def collect_metadata(args: argparse.Namespace, rounds: int, libvoikko_version: s
     }
 
 
-def run_benchmarks(rounds: int, quick: bool) -> Tuple[Dict[str, Any], str | None]:
+def run_benchmarks(rounds: int, quick: bool) -> Tuple[Dict[str, Any], str | None, List[str]]:
     gc = pipeline._get_gc()
     flusher = CacheFlusher(gc)
     libvoikko_version = _detect_libvoikko_version(getattr(gc, '_lib', None))
@@ -286,11 +333,7 @@ def run_benchmarks(rounds: int, quick: bool) -> Tuple[Dict[str, Any], str | None
     dirty_docs = [make_dirty_finnish_doc(paragraphs=20, seed=r) for r in range(rounds)]
     clean_docs = [make_clean_finnish_doc(paragraphs=20, seed=r) for r in range(rounds)]
 
-    repo_md_texts: Dict[str, str] = {}
-    for rel in REPO_MD_FILES:
-        p = ROOT / rel
-        if p.is_file():
-            repo_md_texts[rel] = p.read_text(encoding='utf-8')
+    repo_md_texts, warnings = _read_repo_md_files()
 
     adv_texts = {
         'unclosed_html_comment_100k': make_adversarial_unclosed_comment(),
@@ -448,7 +491,7 @@ def run_benchmarks(rounds: int, quick: bool) -> Tuple[Dict[str, Any], str | None
             span_meta,
         ),
     }
-    return benchmarks, libvoikko_version
+    return benchmarks, libvoikko_version, warnings
 
 
 def format_human_report(payload: Dict[str, Any]) -> str:
@@ -460,7 +503,8 @@ def format_human_report(payload: Dict[str, Any]) -> str:
         f"  cpu       : {meta['cpu']} ({meta['cpu_count']} cores)",
         f"  python    : {meta['python_version']}",
         f"  libvoikko : {meta['libvoikko_version'] or 'unknown'}",
-        f"  git_sha   : {meta['git_sha'] or 'unavailable'}",
+        f"  git_sha   : {meta['git_sha'] or 'unavailable'}"
+        f"{' (dirty tree)' if meta.get('git_dirty') else ''}",
         f"  rounds    : {meta['args']['rounds']} (quick={meta['args']['quick']})",
         '',
         f"{'benchmark':46s} {'median_ms':>10s} {'iqr_ms':>9s} {'min_ms':>9s} {'max_ms':>9s}",
@@ -504,11 +548,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if rounds < 1:
         parser.error('--rounds must be >= 1')
 
-    benchmarks, libvoikko_version = run_benchmarks(rounds=rounds, quick=args.quick)
+    benchmarks, libvoikko_version, warnings = run_benchmarks(rounds=rounds, quick=args.quick)
     payload = {
-        'metadata': collect_metadata(args, rounds=rounds, libvoikko_version=libvoikko_version),
+        'metadata': collect_metadata(
+            args, rounds=rounds, libvoikko_version=libvoikko_version, warnings=warnings
+        ),
         'benchmarks': benchmarks,
     }
+    for warning in warnings:
+        print(f'warning: {warning}', file=sys.stderr)
     if args.json:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
