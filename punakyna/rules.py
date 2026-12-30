@@ -365,6 +365,16 @@ def _conneg_ok(an, plural, imp_pl=False):
     return False
 
 
+def _imp_conneg_later(c, i):
+    """Onko käskykiellolla -ko/-kö-muoto myöhemmin ("älkää väsyneinä ajako") ennen seuraavaa kieltoa."""
+    for w, low in zip(c.words[i + 1:], c.low[i + 1:]):
+        if low.removesuffix('kä') in _NEG_ALL:
+            return False
+        if _conneg_ok(c.an(w.text), True, imp_pl=True):
+            return True
+    return False
+
+
 def _r_negation(c):
     for i, low in enumerate(c.low):
         if low in _NEG_SG or low in _NEG_PL:
@@ -375,7 +385,7 @@ def _r_negation(c):
                 an = c.an(nxt.text)
                 if not any((a.get('CLASS') == 'teonsana' and ('[Tt]' in (a.get('FSTOUTPUT') or '') or '[Tk]' in (a.get('FSTOUTPUT') or ''))) or a.get('PERSON') == '4' or (a.get('CLASS') == 'laatusana' and ('[Ll][Ru]' in (a.get('FSTOUTPUT') or '') or '[Ll][Rt]' in (a.get('FSTOUTPUT') or ''))) for a in an):
                     continue
-                if not _conneg_ok(an, plural, imp_pl=imp_pl):
+                if not _conneg_ok(an, plural, imp_pl=imp_pl) and not (imp_pl and _imp_conneg_later(c, i)):
                     msg = (f'Kielteisen käskymuodon "{tok.text}" kanssa pääverbissä käytetään -ko/-kö-konnegatiivia (esim. "älkää tehkö", "älkää menkö").'
                            if imp_pl else
                            'Kieltoverbin liittomuoto: kieltoverbin kanssa käytetään konnegatiivia (esim. "en tiennyt", "emme tienneet", ei "en tienneet").')
@@ -931,7 +941,7 @@ def _r_word_collocations(c):
             c.add(t.start, t.end, f'Vakiintunut sanaliitto on "siitä {nlow}", ei "sitä {nlow}".', [_case_like(t.text, 'siitä')], rule='WORD_SITA_HUOLIMATTA')
         elif low == 'enemmän':
             an = c.an(i + 1)
-            if an and all(a.get('CLASS') == 'laatusana' and a.get('COMPARISON') == 'comparative' and not (a.get('NUMBER') == 'plural' and a.get('SIJAMUOTO') == 'osanto') for a in an):
+            if an and all(a.get('CLASS') == 'laatusana' and a.get('COMPARISON') == 'comparative' and a.get('SIJAMUOTO') == 'nimento' for a in an):
                 a, b = c.words[i], c.words[i + 1]
                 c.add(a.start, b.end, f'Kaksoiskomparatiivi: käytä pelkkää vertailumuotoa ("{b.text}").', [b.text], rule='WORD_DOUBLE_COMP')
 

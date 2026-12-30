@@ -13,8 +13,8 @@
     (monikon ja 3. persoonan kielteinen imperatiivi `älkää`/`älköön`/`älkööt`/
     `älkäämme`, `VISK §118`), `NUM_NOUN_CASE` (monikon nominatiivi numeraalin
     jälkeen), `TYPO_DATE_FORMAT` (etunollat `03.04.2025` / `1.02.2025`, `style`),
-    `TYPO_NUM_HYPHEN` (+29 johdosvartaloa), `WORD_DOUBLE_COMP` (muut sijat kuin
-    yksikön nominatiivi, ohittaa mon. partitiivin), `TYPO_ABBR_DOT` (`vrt`).
+    `TYPO_NUM_HYPHEN` (+29 johdosvartaloa), `WORD_DOUBLE_COMP` (myös
+    monikon nominatiivi), `TYPO_ABBR_DOT` (`vrt`).
   - `punakyna/registry.py`, `docs/coverage-map.md` ja `README.md` synkronoitu
     (**66 sääntöä: 62 verified, 0 chapter, 4 engine**).
   - 24 artikkelin fi.wikipedia-ajo (88 274 sanaa): **0 väärää hälytystä**

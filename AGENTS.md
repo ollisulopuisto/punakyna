@@ -11,7 +11,7 @@
   `älkää`/`älköön`/`älkööt`/`älkäämme`, `VISK §118`), `NUM_NOUN_CASE` (plural
   nominative after numerals), `TYPO_DATE_FORMAT` (leading zeros `03.04.2025` /
   `1.02.2025`, `style`), `TYPO_NUM_HYPHEN` (+29 adjective stems),
-  `WORD_DOUBLE_COMP` (non-nominative cases, skips plural partitive), and
+  `WORD_DOUBLE_COMP` (plural nominative; other cases are often correct), and
   `TYPO_ABBR_DOT` (`vrt`, also added to `pipeline._ABBREV`). Synced
   `registry.py`, `docs/coverage-map.md`, `README.md`, `CHANGELOG.md`, and
   `TODO.md`.
