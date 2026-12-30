@@ -281,8 +281,22 @@ def _is_probably_name(tok):
     return tok.text[:1].isupper()
 
 
+_RE_DOTTED = re.compile(r'^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$')
+_RE_MULTI_CAMEL = re.compile(r'[a-zåäö][A-ZÅÄÖ].*[a-zåäö][A-ZÅÄÖ]')
+
+
+def _skip_suggest(w):
+    """Ohita kallis voikko.suggest() koodimaisille ja vieraskielisille tokeneille."""
+    if len(w) > 28 or '_' in w or w.startswith('-') or w.endswith('-'):
+        return True
+    if '.' in w and _RE_DOTTED.match(w):
+        return True
+    return _RE_MULTI_CAMEL.search(w) is not None
+
+
 def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
-                          suggestion_cache=None, ignore_words_lower=None):
+                          suggestion_cache=None, ignore_words_lower=None,
+                          use_suggest=True):
     out = []
     for tok in tokens:
         if not tok.is_word:
@@ -312,7 +326,9 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
                 continue
         elif voikko.spell(w):
             continue
-        if suggestion_cache is not None:
+        if not use_suggest or _skip_suggest(w):
+            repls = []
+        elif suggestion_cache is not None:
             # Keep only the displayed top-3 alternatives as a tuple. Cache empty results too.
             suggs = suggestion_cache.get(w)
             if suggs is None:
@@ -426,7 +442,8 @@ def _overlaps_any(start, end, merged):
 
 def check_text(text, voikko=None, use_rules=True, use_spelling=True,
                use_gc=True, neural_backend=None, use_parser=False, style_profile=None,
-               ignore_words=None, ignore_rules=None, min_severity=None):
+               ignore_words=None, ignore_rules=None, min_severity=None,
+               use_suggest=True):
     """Palauttaa listan Suggestion-olioita tekstin merkkisijainneilla.
 
     Säieturvallinen: libvoikko-instanssi ei kestä rinnakkaisuutta
@@ -439,6 +456,7 @@ def check_text(text, voikko=None, use_rules=True, use_spelling=True,
     ignore_words: valinnainen joukko sanoja, jotka ohitetaan SPELL/SPELL_UNKNOWN-säännöissä.
     ignore_rules: valinnainen joukko sääntö-id:itä, jotka suodatetaan pois.
     min_severity: valinnainen kynnys ('error' | 'warning' | 'style' | 'info').
+    use_suggest: jos False, ohita kaikki voikko.suggest()-kutsut (SPELL/SPELL_UNKNOWN säilyvät).
     """
     if min_severity is not None and min_severity not in _SEV_RANK:
         raise ValueError(f'tuntematon vakavuustaso: {min_severity!r}')
@@ -449,7 +467,7 @@ def check_text(text, voikko=None, use_rules=True, use_spelling=True,
     with _ENGINE_LOCK:
         suggs = _check_text_unlocked(text, voikko, use_rules, use_spelling,
                                      use_gc, neural_backend, use_parser, style_profile,
-                                     ignore_words_lower=iw)
+                                     ignore_words_lower=iw, use_suggest=use_suggest)
     if iw or ignore_rules or min_severity:
         ir = set(ignore_rules) if ignore_rules else None
         rank = _SEV_RANK[min_severity] if min_severity is not None else -1
@@ -586,7 +604,7 @@ def unified_diff_fixes(text, suggestions, filename='teksti', **kwargs):
 
 def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
                          use_gc=True, neural_backend=None, use_parser=False, style_profile=None,
-                         ignore_words_lower=None):
+                         ignore_words_lower=None, use_suggest=True):
     profile = StyleProfile.from_value(style_profile)
     use_shared_cache = voikko is None
     voikko = voikko or get_voikko()
@@ -628,7 +646,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
         if use_spelling:
             out += _spelling_suggestions(sent_text, s_off, toks, voikko,
                                          spell_cache, suggestion_cache,
-                                         ignore_words_lower=ignore_words_lower)
+                                         ignore_words_lower=ignore_words_lower,
+                                         use_suggest=use_suggest)
         if use_rules:
             out += run_rules(sent_text, s_off, toks, voikko, cache,
                              before=text[max(0, s_off - 40):s_off])

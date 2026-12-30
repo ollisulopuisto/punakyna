@@ -55,9 +55,13 @@
   (BoundedSemaphore) + request_queue_size 32.
 
 ## AVATUT TURVAAVUT (ennen kuin kolmas osapuoli "turvalliseksi" väitetään)
-- Tunnustiedosto = yksi jaettu bearer-tunnus, EI sovelluskohtaista
-  valtuutusta. Mikä tahansa paikallinen prosessi, joka lukee tiedoston,
-  pääsee rajapintaan. Sovitusten erillinen enrollment + peruutus tekemättä.
+- Sovelluskohtainen rekisteröinti ja peruutus (per-app enrollment) on
+  toteutettu: CLI `--enroll-app` / `--revoke-app` / `--list-apps`,
+  asiakkaan `client.check(app=...)` (ei luo tunnusta automaattisesti) ja
+  palvelimen tiukka tila `--no-default-token`. Varaus: vanha jaettu
+  perus-tunnus (`~/.config/punakyna/token`) pysyy oletuksena päällä
+  taaksepäin yhteensopivuuden vuoksi, kunnes palvelin käynnistetään
+  lipulla `--no-default-token`.
 - Selainsovitteen suunnittelupäätös: nykyinen Origin-allowlist + CORS-kielto
   rikkoo extension-fetchn. Vaihtoehdot: (a) native messaging (suositus:
   ei HTTP:tä selaimesta ollenkaan), tai (b) tarkka Origin-CORS +

@@ -7,7 +7,7 @@ Ei riippuvuuksia standardikirjaston ulkopuolelle.
 import json
 import urllib.request
 
-from .tokenfile import TOKEN_PATH, load_or_create_token
+from .tokenfile import TOKEN_PATH, TokenError, load_or_create_token, read_app_token
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -46,8 +46,12 @@ def read_token(path=TOKEN_PATH):
 def check(text, port=DEFAULT_PORT, host='127.0.0.1', token=None,
           use_rules=True, use_spelling=True, timeout=30,
           style_profile=None, ignore_words=None, ignore_rules=None,
-          min_severity=None, include_stats=False, include_fixed=False):
+          min_severity=None, include_stats=False, include_fixed=False,
+          app=None):
     """Tarkista teksti paikallisella palvelimella.
+
+    Jos `app` annetaan eikä `token` ole määritelty, luetaan sovelluskohtainen
+    tunnus ~/.config/punakyna/tokens/<app> luomatta sitä automaattisesti.
 
     Palauttaa oletuksena ehdotuslistan; jos include_stats tai include_fixed on
     tosi, palauttaa koko JSON-vastauksen sanakirjana.
@@ -59,7 +63,23 @@ def check(text, port=DEFAULT_PORT, host='127.0.0.1', token=None,
     if host not in LOOPBACK_HOSTS:
         raise ValueError(f'kielletty osoite: {host!r} - vain loopback sallittu')
     if token is None:
-        token = read_token()
+        if app is not None:
+            try:
+                token = read_app_token(app)
+            except FileNotFoundError as e:
+                raise FileNotFoundError(
+                    f'Sovellusta "{app}" ei ole rekisteröity: '
+                    f'aja ensin `punakyna --enroll-app {app}`'
+                ) from e
+            except TokenError as e:
+                raise TokenError(
+                    f'Sovelluksen "{app}" tunnus on virheellinen ({e}). '
+                    f'Korjaa tai poista tiedosto ja aja `punakyna --enroll-app {app}`'
+                ) from e
+        else:
+            token = read_token()
+    elif not isinstance(token, str) or not token.strip():
+        raise ValueError('virheellinen tunnus: tunnuksen on oltava epätyhjä merkkijono')
     body = {'text': text, 'use_rules': use_rules, 'use_spelling': use_spelling}
     if style_profile is not None:
         body['style_profile'] = style_profile

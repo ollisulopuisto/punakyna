@@ -82,19 +82,22 @@ def load_or_create_app_token(app, tokens_dir=None):
     return load_or_create_token(Path(tokens_dir or TOKENS_DIR) / app)
 
 
-def load_all_tokens(tokens_dir=None, fallback_path=None):
+def load_all_tokens(tokens_dir=None, fallback_path=None, include_default=True):
     """Palauta {sovellus: tunnus} kaikista hyväksytyistä tunnustiedostoista.
 
     Perus-tunnus (fallback_path) rekisteröidään nimellä 'default', jos
-    se on olemassa; tokens/-hakemiston tiedostot ovolemiaan nimeltään.
-    Virheelliset tiedostot ohitetaan (eivät kaada palvelinta) mutta
-    jätetään huomiotta - niiden korjaus on käyttäjän tehtävä.
+    include_default on tosi ja tiedosto on olemassa; tokens/-hakemiston
+    tiedostot ovat omalla nimellään. Kun include_default on False,
+    perus-tunnus ohitetaan kokonaan ja vain rekisteröidyt sovellustunnukset
+    palautetaan. Virheelliset tiedostot ohitetaan (eivät kaada palvelinta)
+    mutta jätetään huomiotta - niiden korjaus on käyttäjän tehtävä.
     """
     out = {}
-    try:
-        out['default'] = _validate_and_read(fallback_path or TOKEN_PATH)
-    except (FileNotFoundError, TokenError):
-        pass
+    if include_default:
+        try:
+            out['default'] = _validate_and_read(fallback_path or TOKEN_PATH)
+        except (FileNotFoundError, TokenError):
+            pass
     tokens_dir = Path(tokens_dir or TOKENS_DIR)
     if tokens_dir.is_dir():
         for p in sorted(tokens_dir.iterdir()):
