@@ -226,8 +226,8 @@
   - Expanded `TYPO_NUM_HYPHEN` with 29 common digit-compound adjective stems
     (`henkinen`, `kerroksinen`, `osainen`, `metrinen`, `litrainen`, `ovinen`,
     `kielinen`, etc.).
-  - Expanded `WORD_DOUBLE_COMP` beyond singular nominative (skipping plural
-    partitive homographs like `"enemmän parempia ideoita"`) and
+  - Expanded `WORD_DOUBLE_COMP` to the plural nominative (other cases are often
+    correct: `"maksan enemmän paremmasta laadusta"`) and
     `TYPO_ABBR_DOT` with `vrt` (`vrt.`).
 
 - `NEG_NUMBER` finds a wrong negation after `minä`, `sinä` and `hän` too
