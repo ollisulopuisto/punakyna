@@ -7,6 +7,8 @@ from typing import List
 
 from .voikko_compat import Token
 
+from bisect import bisect_right
+import re
 import threading
 
 from .backend_voikko import get_native_handle, get_voikko
@@ -57,17 +59,84 @@ _GC_KIND = {
 }
 
 
+# libvoikko 4.3.3 käsittelee koko voikkoNextGrammarError*-syötteen yhtenä
+# kappaleena ja voi vaieta kokonaan (0 virhettä) yli 500 tokenin yhdestä
+# GC-virkkeestä (esim. README.md[:5396] vs [:5395]) tai katkaista tarkistuksen
+# 200 virkkeen jälkeen. Yli kynnyksen menevät tekstit jaetaan tyhjien rivien
+# kohdalta; lyhyet tekstit menevät yhdellä kutsulla (ei välimuistin thrashingia).
+_GC_CHUNK_THRESHOLD = 4000
+_GC_BLANK_LINE_RE = re.compile(r'\r?\n[ \t]*\r?\n+')
+_GC_SENT_BREAK_RE = re.compile(r'[.!?](?:[ \t]+|\r?\n)')
+
+
+def _split_oversized_chunk(text, start, end, limit):
+    """Pilko yli kynnyksen menevä kappale turvallisesta rajasta tarkoin sijainnein."""
+    pos = start
+    while pos < end:
+        # Ohita alun tyhjä tila: libvoikko liputtaa esim. '\r\n' tai '  ' alussa code 2 -virheeksi.
+        while pos < end and text[pos] in ' \t\r\n':
+            pos += 1
+        if pos >= end:
+            break
+        if end - pos <= limit:
+            yield pos, text[pos:end]
+            break
+        cut = pos + limit
+        sent_end = None
+        for m in _GC_SENT_BREAK_RE.finditer(text, pos + 1, cut + 1):
+            ws = text[m.start() + 1:m.end()]
+            if ws in (' ', '\t', '\n', '\r\n'):
+                sent_end = m
+        if sent_end is not None:
+            yield pos, text[pos:sent_end.start() + 1]
+            pos = sent_end.end()
+            continue
+        nl = text.rfind('\n', pos + 1, cut + 1)
+        if nl > pos:
+            yield pos, text[pos:nl].rstrip('\r')
+            pos = nl + 1
+            continue
+        sp = max(text.rfind(' ', pos + 1, cut + 1),
+                 text.rfind('\t', pos + 1, cut + 1))
+        if sp > pos:
+            yield pos, text[pos:sp]
+            pos = sp + 1
+            continue
+        yield pos, text[pos:cut]
+        pos = cut
+
+
+def _iter_gc_chunks(text, limit=_GC_CHUNK_THRESHOLD):
+    """Palauta (offset, chunk) -pareja säilyttäen tarkat Unicode-koodipisteet."""
+    pos = 0
+    tlen = len(text)
+    for m in _GC_BLANK_LINE_RE.finditer(text):
+        if m.start() > pos:
+            yield from _split_oversized_chunk(text, pos, m.start(), limit)
+        pos = m.end()
+    if pos < tlen:
+        yield from _split_oversized_chunk(text, pos, tlen, limit)
+
+
 def _voikko_gc_suggestions(text):
+    gc = _get_gc()
+    chunks = ((0, text),) if len(text) <= _GC_CHUNK_THRESHOLD else _iter_gc_chunks(text)
     out = []
-    for e in _get_gc().check(text):
-        if (e.code == 8 and e.start > 0
-                and text[e.start:e.start + 1].isupper()):
-            continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
-        cat, sev = _GC_KIND.get(e.code, ('grammar', 'info'))
-        out.append(Suggestion(
-            rule='VOIKKO_GC', category=cat, severity=sev,
-            start=e.start, end=e.start + e.length,
-            message=e.message, replacements=e.suggestions))
+    for off, chunk in chunks:
+        for e in gc.check(chunk):
+            start = off + e.start
+            if (e.code == 8 and start > 0
+                    and text[start:start + 1].isupper()):
+                continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
+            if e.code == 2:
+                frag = text[start:start + e.length]
+                if '\n' in frag and not frag.strip(' \t\r\n'):
+                    continue  # kappaleenvaihto (\n\n) ei ole kaksoisvälilyönti
+            cat, sev = _GC_KIND.get(e.code, ('grammar', 'info'))
+            out.append(Suggestion(
+                rule='VOIKKO_GC', category=cat, severity=sev,
+                start=start, end=start + e.length,
+                message=e.message, replacements=e.suggestions))
     return out
 
 _ABBREV = {
@@ -173,8 +242,38 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
     return out
 
 
+_SEV_RANK = {'info': 0, 'style': 1, 'warning': 2, 'error': 3}
+
+
+def _merge_spans(items):
+    """Lajittele ja yhdistä päällekkäiset alueet O(N log N) bisect-hakua varten."""
+    if not items:
+        return (), ()
+    spans = sorted((s.start, s.end) for s in items)
+    starts, ends = [spans[0][0]], [spans[0][1]]
+    for a, b in spans[1:]:
+        if a <= ends[-1]:
+            if b > ends[-1]:
+                ends[-1] = b
+        else:
+            starts.append(a)
+            ends.append(b)
+    return tuple(starts), tuple(ends)
+
+
+def _overlaps_any(start, end, merged):
+    starts, ends = merged
+    if not starts:
+        return False
+    idx = bisect_right(starts, end) - 1
+    while idx >= 0 and starts[idx] >= end:
+        idx -= 1
+    return idx >= 0 and ends[idx] > start
+
+
 def check_text(text, voikko=None, use_rules=True, use_spelling=True,
-               use_gc=True, neural_backend=None, use_parser=False, style_profile=None):
+               use_gc=True, neural_backend=None, use_parser=False, style_profile=None,
+               ignore_words=None, ignore_rules=None, min_severity=None):
     """Palauttaa listan Suggestion-olioita tekstin merkkisijainneilla.
 
     Säieturvallinen: libvoikko-instanssi ei kestä rinnakkaisuutta
@@ -184,10 +283,83 @@ def check_text(text, voikko=None, use_rules=True, use_spelling=True,
     use_parser: OPT-IN jäsentävä taso (punakyna.parser_tier) - raskas
     malli, vaatii stanza-asennuksen. Oletus pois: konservatiivinen
     baseline ei muutu.
+    ignore_words: valinnainen joukko sanoja, jotka ohitetaan SPELL/SPELL_UNKNOWN-säännöissä.
+    ignore_rules: valinnainen joukko sääntö-id:itä, jotka suodatetaan pois.
+    min_severity: valinnainen kynnys ('error' | 'warning' | 'style' | 'info').
     """
+    if min_severity is not None and min_severity not in _SEV_RANK:
+        raise ValueError(f'tuntematon vakavuustaso: {min_severity!r}')
     with _ENGINE_LOCK:
-        return _check_text_unlocked(text, voikko, use_rules, use_spelling,
-                                    use_gc, neural_backend, use_parser, style_profile)
+        suggs = _check_text_unlocked(text, voikko, use_rules, use_spelling,
+                                     use_gc, neural_backend, use_parser, style_profile)
+    if ignore_words or ignore_rules or min_severity:
+        iw = {w.strip().lower() for w in ignore_words if w and w.strip()} if ignore_words else None
+        ir = set(ignore_rules) if ignore_rules else None
+        rank = _SEV_RANK[min_severity] if min_severity is not None else -1
+        filtered = []
+        for s in suggs:
+            if ir and s.rule in ir:
+                continue
+            if _SEV_RANK.get(s.severity, 0) < rank:
+                continue
+            if iw and s.rule in ('SPELL', 'SPELL_UNKNOWN'):
+                frag = text[s.start:s.end]
+                if frag.lower() in iw:
+                    continue
+            filtered.append(s)
+        return filtered
+    return suggs
+
+
+def apply_fixes(text, suggestions, *, severities=('error', 'warning'),
+                only_single_replacement=True):
+    """Sovella valitut yksiselitteiset korjaukset kopioon tekstistä (ei muuta lähdettä).
+
+    Päällekkäisistä ehdotuksista voittaa korkeampi vakavuustaso ja aiempi sijainti.
+    Palauttaa (korjattu_teksti, sovellettujen_maara, ohitettujen_maara).
+    """
+    allowed = set(severities)
+    cands = []
+    skipped = 0
+    for s in suggestions:
+        if s.severity not in allowed or not s.replacements:
+            skipped += 1
+            continue
+        if only_single_replacement and len(s.replacements) != 1:
+            skipped += 1
+            continue
+        cands.append(s)
+    cands.sort(key=lambda s: (-_SEV_RANK.get(s.severity, 0), s.start, s.end))
+    chosen = []
+    for s in cands:
+        if any(s.start < e.end and e.start < s.end for e in chosen):
+            skipped += 1
+            continue
+        chosen.append(s)
+    # Linear-time chunk assembly (avoids O(N*L) copying on large documents).
+    chosen.sort(key=lambda s: s.start)
+    parts = []
+    cur = 0
+    for s in chosen:
+        parts.append(text[cur:s.start])
+        parts.append(s.replacements[0])
+        cur = s.end
+    parts.append(text[cur:])
+    return ''.join(parts), len(chosen), skipped
+
+
+def unified_diff_fixes(text, suggestions, filename='teksti', **kwargs):
+    """Palauta unified diff turvallisista korjausehdotuksista."""
+    import difflib
+    fixed, applied, _ = apply_fixes(text, suggestions, **kwargs)
+    if applied == 0 or fixed == text:
+        return ''
+    return ''.join(difflib.unified_diff(
+        text.splitlines(keepends=True),
+        fixed.splitlines(keepends=True),
+        fromfile=f'a/{filename}',
+        tofile=f'b/{filename}',
+    ))
 
 
 def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
@@ -242,20 +414,22 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
         out += check_typography(text, 0, clock=True)
     if use_parser:
         from .parser_tier import check as parser_check
-        own = [(s.start, s.end) for s in out] if out else ()
+        # Bolt #4: O(N log N) merged-span overlap checks instead of O(N^2) scans.
+        own_merged = _merge_spans(out) if out else ((), ())
         for s in parser_check(text, voikko=voikko):
-            if own and any(s.start < e and s0 < s.end for s0, e in own):
+            if _overlaps_any(s.start, s.end, own_merged):
                 continue  # saantotaso kattaa jo saman kohteen (span-osuma)
             out.append(s)
     if use_gc and text.strip():
-        own_spans = [(s.start, s.end) for s in out] if out else ()
+        own_merged = _merge_spans(out) if out else ((), ())
         for s in _voikko_gc_suggestions(text):
-            if own_spans and any(s.start < e and s0 < s.end for s0, e in own_spans):
+            if _overlaps_any(s.start, s.end, own_merged):
                 continue  # oma saanto kattaa jo saman kohteen (span-osuma)
             out.append(s)
     # Style advice must never hide or replace grammar/spelling diagnostics.
     if style_out:
-        out += [s for s in style_out if not any(s.start < e.end and e.start < s.end for e in out)]
+        own_merged = _merge_spans(out) if out else ((), ())
+        out += [s for s in style_out if not _overlaps_any(s.start, s.end, own_merged)]
     if len(out) > 1:
         out.sort(key=lambda s: (s.start, s.rule))
     return out

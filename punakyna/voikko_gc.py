@@ -235,6 +235,15 @@ class VoikkoGC:
             self._owns_handle = True
         L.voikkoNextGrammarErrorCstr.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t, C.c_size_t, C.c_int]
         L.voikkoNextGrammarErrorCstr.restype = C.c_void_p
+        # Prefer UCS-4 on platforms with 32-bit wchar_t (macOS/Linux):
+        # voikkoNextGrammarErrorCstr re-decodes the full UTF-8 input into
+        # UCS-4 on every skip iteration (O(K*N)), whereas the UCS-4 entry
+        # point hits libvoikko's internal paragraph cache directly.
+        self._use_ucs4 = (C.sizeof(C.c_wchar) == 4
+                          and hasattr(L, 'voikkoNextGrammarErrorUcs4'))
+        if self._use_ucs4:
+            L.voikkoNextGrammarErrorUcs4.argtypes = [C.c_void_p, C.c_wchar_p, C.c_size_t, C.c_size_t, C.c_int]
+            L.voikkoNextGrammarErrorUcs4.restype = C.c_void_p
         L.voikkoGetGrammarErrorCode.argtypes = [C.c_void_p]
         L.voikkoGetGrammarErrorCode.restype = C.c_int
         L.voikkoGetGrammarErrorStartPos.argtypes = [C.c_void_p]
@@ -262,27 +271,44 @@ class VoikkoGC:
     def check(self, text: str) -> List[GcError]:
         """Koko teksti; palauttaa virheet merkkisijainneilla (python-merkit)."""
         out: List[GcError] = []
-        data = text.encode('utf-8')
+        if not text:
+            return out
+        L = self._lib
+        h = self._h
+        get_start = L.voikkoGetGrammarErrorStartPos
+        get_len = L.voikkoGetGrammarErrorLength
+        get_suggs = L.voikkoGetGrammarErrorSuggestions
+        get_code = L.voikkoGetGrammarErrorCode
+        free_err = L.voikkoFreeGrammarError
+        if self._use_ucs4:
+            next_err = L.voikkoNextGrammarErrorUcs4
+            data = C.create_unicode_buffer(text)
+            dlen = len(text)
+        else:
+            next_err = L.voikkoNextGrammarErrorCstr
+            data = text.encode('utf-8')
+            dlen = len(data)
+        append = out.append
         skip = 0
         while True:
-            e = self._lib.voikkoNextGrammarErrorCstr(self._h, data, len(data), 0, skip)
+            e = next_err(h, data, dlen, 0, skip)
             if not e:
                 break
-            # sijainnit ovat merkkeina (ei tavuina, vaikka syotteen pituus on tavuina)
-            start = self._lib.voikkoGetGrammarErrorStartPos(e)
-            frag_len = self._lib.voikkoGetGrammarErrorLength(e)
+            # sijainnit ovat merkkeina (ei tavuina, vaikka Cstr-syotteen pituus on tavuina)
+            start = get_start(e)
+            frag_len = get_len(e)
             suggs = []
-            s = self._lib.voikkoGetGrammarErrorSuggestions(e)
+            s = get_suggs(e)
             if s:
                 i = 0
                 while s[i]:
                     suggs.append(s[i].decode('utf-8'))
                     i += 1
-            code = self._lib.voikkoGetGrammarErrorCode(e)
-            out.append(GcError(code=code, start=start, length=frag_len,
-                               suggestions=suggs,
-                               message=CODE_MESSAGES.get(code, 'Kielioppivirhe.')))
-            self._lib.voikkoFreeGrammarError(e)
+            code = get_code(e)
+            append(GcError(code=code, start=start, length=frag_len,
+                           suggestions=suggs,
+                           message=CODE_MESSAGES.get(code, 'Kielioppivirhe.')))
+            free_err(e)
             skip += 1
         return out
 

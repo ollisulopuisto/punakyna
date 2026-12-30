@@ -2,6 +2,206 @@
 
 ## Unreleased
 
+- **Wave 4: Verified Rules Batch 6 (76 total: 72 `verified`), Bolt #6, CLI `--context`/`--max-issues`, string style presets:**
+  - **Batch 6 rules & expansions (76 rules: 72 `verified`, 0 `chapter`, 4 `engine`; `tests/test_batch6_rules.py`):**
+    - Added `STYLE_PERCENT_UNIT` (`2%-yksikköä` → `2 prosenttiyksikköä`,
+      `style`, `prosenttimerkki`) and `TYPO_UNIT_NO_DOT` (`5 kg. ja` →
+      `5 kg ja`, `warning`, `lyhenteet-pisteettomat`, full-text).
+    - Expanded `PERFECT_PASSIVE_PARTICIPLE` (38 → **60** Voikko-verified
+      strictly intransitive verbs, +22), `TYPO_NUM_HYPHEN` (29 → **60** stems,
+      +31 + missing `_NUM_HY_HINT` entries), `TYPO_SANAPARI` (52 → **62**
+      Voikko-accepted always-separate pairs, +10), `SV_NUMBER_NONOLLA`
+      (`sekä X että Y <sg3 non-olla verb>`), `TYPO_CURRENCY_ORDER` (`£`), and
+      `TYPO_DEGREE_SPACE` (angle degrees `90 °` → `90°`).
+    - Updated `tests/test_rule_accuracy_matrix.py` (**62/62** default-on +
+      **4/4** opt-in style rules verified).
+  - **⚡ Bolt #6 (`punakyna/markdown_mask.py`, `tests/test_mask_perf.py`):**
+    Anchored `_RE_BARE_URL` on `_RE_BARE_URL_GATE.finditer()` and tightened
+    `_RE_FOOTNOTE_DEF` gate to `'[^' in text and ']:' in text`: every repo
+    Markdown file **1.80×–5.67× faster** (e.g. `README.md` `−54.9%`, `TODO.md`
+    `−61.0%`, `docs/threat-model.md` `−82.4%`, `synth_50k` `−34.2%`), 100%
+    parity.
+  - **CLI UX (`punakyna/cli.py`, `tests/test_cli_ux.py`):** Added `--context`
+    (line + Unicode/tab/emoji/CRLF-aware `^^^` caret underline) and
+    `--max-issues N` (truncates display after `--fail-on` evaluates all
+    findings).
+  - **Style preset strings (`punakyna/style.py`, `tests/test_style.py`,
+    `tests/test_api_logic.py`):** `StyleProfile.from_value()` now accepts
+    `"standard"`, `"writing"`, `"virkakieli"`, and `"selkokieli"` directly in
+    Python and `POST /check` (unknown strings return `400`).
+
+- **Wave 3: `libvoikko` long-doc cliff fix, Batch 5 rules (74 total: 70 `verified`), API bug fixes & docs:**
+  - **Long-doc `VOIKKO_GC` cliff fix (`punakyna/pipeline.py`, `tests/test_voikko_gc_longdoc.py`):**
+    Discovered two undocumented `libvoikko 4.3.3` single-paragraph limits
+    (500-token GC sentence cliff causing silent `0` errors; 200-sentence cap
+    truncating tail errors). Above `_GC_CHUNK_THRESHOLD = 4000`,
+    `_voikko_gc_suggestions()` now chunks on blank-line breaks and safe
+    sentence/whitespace boundaries with exact codepoint offsets: `README.md`
+    recovered `0 → 40` hits, synthetic >15 KB docs catch tail errors cleanly,
+    and short docs stay on the unsplit fast path.
+  - **Batch 5 verified rules (74 rules: 70 `verified`, 0 `chapter`, 4 `engine`; `tests/test_batch5_rules.py`):**
+    - Added `TYPO_PERCENT_COMPOUND` (`10-%:inen` → `10-prosenttinen`, 22
+      Voikko-verified forms, `prosenttimerkki`).
+    - Added `STYLE_ABBR_KTS` (`kts.` → `ks.`, `style`, skips `KTS`,
+      `lyhenneluettelo-k`, `lyhenteet-pisteelliset`).
+    - Expanded `POSTP_PRON_CASE` from 13 → **39** strictly genitive
+      postpositions (+26, all 234 generated forms pass `voikko.spell()`).
+    - Expanded `NUM_NOUN_CASE` with `puolitoista` + nominative noun (VISK §781).
+    - Expanded `TYPO_ABBR_NO_DOT` (`psta.`, `tri.`) and `TYPO_SANAPARI`
+      (`käsikädessä`, `mukaanlukien`, `lukuunottamatta`).
+  - **Socket-less API tests & bug fixes (`tests/test_api_logic.py`, `punakyna/api.py`):**
+    Added 74 in-memory handler tests; fixed crash bug where unhashable
+    `min_severity` (list/dict) raised `TypeError` instead of `400`, returned
+    `400` + `Connection: close` on negative `Content-Length` (and `close=True`
+    on `413`), and ran `_common_guards()` before path check in `do_POST`.
+  - **Documentation (`docs/cli-and-api.md`):** Complete Finnish CLI/API/adapter
+    guide (35/35 flags verified against `--help`).
+
+- **Wave 2: Bolt #5 (`VoikkoGC` UCS-4), Markdown masker upgrades & 72-rule accuracy matrix:**
+  - **⚡ Bolt #5 (`punakyna/voikko_gc.py`):** Switched `VoikkoGC.check()` to
+    `voikkoNextGrammarErrorUcs4` with a single `create_unicode_buffer(text)`
+    (with automatic `Cstr` fallback on 16-bit `wchar_t`): warm 13 KB unique
+    docs **4.294 → 0.346 ms (−91.9%, 12.4×)** clean / **28.336 → 2.339 ms
+    (−91.7%, 12.1×)** dirty; cold dirty **64.503 → 41.494 ms (−35.7%,
+    1.55×)**; 100% parity verified (`tests/test_voikko_gc_perf.py`). Rejected
+    naive `\n\n` splitting after disproving it on unique paragraphs.
+  - **Markdown masker (`punakyna/markdown_mask.py`):** Masked footnote
+    definitions/references (`[^id]`), GFM table delimiter rows, and bare
+    domain/path URLs while keeping exact codepoint offsets and border-rule
+    filtering (`docs/` + `eval/RESULTS.md` findings `3858 → 3713`, `-145`, and
+    fixed a `libvoikko` table-delimiter bailout on `eval/RESULTS.md`).
+  - **Rule accuracy matrix (`tests/test_rule_accuracy_matrix.py`):** Verified
+    all **58/58** default-on `rules` rules (positive, negative, severity match,
+    span invariants, and single-replacement elimination) plus all **4/4** opt-in
+    `style` rules (`64 passed`).
+  - Fixed missing Finnish diacritics in two user-facing messages
+    (`_r_comma_lauseenvastike`: `"-päätteinen"`, `_r_comma_list_ja`:
+    `"edellä ei käytetä"`).
+
+- **Parallel adapter, stats/report, dogfooding FP fixes & Bolt #4:**
+  - **Browser adapter (`adapters/browser/`):** extracted validated
+    `handle_message()` in `native_host.py` with full check parameter
+    pass-through, `rules` / `add_word` / `remove_word` / `list_words` actions,
+    and spoof resistance; added XSS-safe floating summary panel with stats and
+    severity badges in `background.js` (`47` tests in `test_browser_adapter.py`).
+  - **LibreOffice adapter (`adapters/libreoffice/xproofreader/`):** bundled
+    `punakyna/wordlist.py` in `make_oxt.py`; added preset dropdown
+    (`standard`/`writing`/`virkakieli`/`selkokieli`), `officialese` checkbox,
+    and `max_sentence_words` field in `punakyna_style_settings.py`; wired
+    `ignore_words` pass-through with HTTP 400 legacy-server fallback in
+    `punakyna_proofreader.py` (`test_lo_features.py`).
+  - **Stats & HTML report (`punakyna/stats.py`, `punakyna/report.py`):**
+    single-pass O(n) Finnish sentence splitter (handles abbreviations, dates,
+    clock times, decimals, ordinals), `chars_no_spaces`, `unique_words`, and
+    `type_token_ratio`; clickable `#pk-issue-N` jump links, offline severity
+    filter buttons, and `@media print` CSS (`test_stats_report_edge.py`).
+  - **Dogfooding FP & bug fixes (`docs/`, `eval/RESULTS.md`):**
+    - `PUNCT_COMMA_LAUSEENVASTIKE`: skip relative pronouns (`_REL_ALL`) and
+      `pois lukien`/`mukaan lukien`.
+    - `NEG_CONNEGATIVE`: break scan on `,()"”*[]` and skip contrastive
+      `, ei <A-inf>`.
+    - `ATTR_AGREEMENT`: treat joiners (`+`, `-`, `/`) as transparent in
+      head-noun lookahead (`vierekkäiset pronomini+verbi-tapaukset`).
+    - `PUNCT_COMMA_SUBORD`: added `vain` to `_SUBORD_SKIP` (`vain jos`).
+    - `_url_or_email()`: recognize schemeless domain/path URLs.
+    - `TYPO_DASH_HYPHEN`: ignore markdown table separator cells (`| - |`).
+    - `check_text()`: validate `min_severity` before running Voikko (was
+      raising `KeyError` after checking).
+    - `parser_tier.py`: added `PROPN` / collective proper-noun guard to
+      `PSV_NUMBER`.
+  - **⚡ Bolt #4 (`punakyna/pipeline.py`, `punakyna/parser_tier.py`,
+    `punakyna/rules.py`):** O(N log N) `_merge_spans()`/`_overlaps_any()`
+    overlap filtering (**54.008 ms → 0.681 ms, −98.7%, 79.3× faster** at
+    N=400, Q=800); precomputed `feats_by_id`/`children_by_id` in
+    `parser_tier.py`; avoided `c.before + c.text` concat when `prev.start >= 8`.
+
+- **API/Client, persistent dictionary, Markdown masking, HTML report & Bolt #3:**
+  - Dogfooded on `README.md` and `docs/style-advice.md`, cutting noise from
+    **295 → 99 findings (−66.4%)**:
+    - Fixed a real `NEG_CONNEGATIVE` false positive (`"ei aidon puhujan validoima"`)
+      caused by `"aidon"` being homonymous with the 1st-person verb `"aitoa"`:
+      `_r_negation()` now skips non-nominative, non-participle noun/adjective
+      homographs.
+    - Suppressed `VOIKKO_GC` code 2 on blank paragraph breaks (`\n\n`).
+    - Added `mask_markdown_with_spans()` + `filter_masked_suggestions()` to
+      drop punctuation/space false alarms bordering masked code/URL spans.
+    - Filtered Finnish case suffixes (`ctypes:llä`, `libvoikko:ssa`, etc.) in
+      `TYPO_COLON_SPACE`.
+    - Handled `BrokenPipeError` cleanly when piping CLI output (e.g. `head`).
+  - Added multi-file & recursive directory checking (`.txt`, `.md`,
+    `.markdown`, skipping hidden dirs), `--format {text,json,compact,github}`
+    with `bisect`-based 1-indexed `(line, col)` positions, `--fail-on` CI
+    exit code, and aggregate multi-file `--stats`.
+  - Wired editing suite into `punakyna/api.py` and `punakyna/client.py`:
+    `POST /check` accepts validated `ignore_words`, `ignore_rules`,
+    `min_severity`, `include_stats`, and `include_fixed`; added read-only
+    `GET /rules` (plus `client.rules()`).
+  - Added `punakyna/wordlist.py` (atomic persistent dictionary respecting
+    `PUNAKYNA_CONFIG`) and CLI flags `--add-word`, `--remove-word`,
+    `--list-words`, `--no-user-wordlist`, and `--rules`.
+  - Added `punakyna/markdown_mask.py` (`--markdown` / `--no-markdown`,
+    auto-enabled on `.md`/`.markdown`, masks YAML frontmatter, fenced code,
+    inline code, HTML comments/tags, autolinks, and link/image URL targets
+    while preserving exact codepoint offsets).
+  - Added `punakyna/report.py` (`--html`): self-contained offline HTML report
+    with XSS-safe escaping, light/dark CSS, readability summary bar, inline
+    highlights, and clickable rule source links.
+  - Expanded `STYLE_OFFICIALESE` with additional `suorittaa` nominalizations
+    and light-verb pairs (`tehdä päätöksen` → `päättää`, `antaa suosituksen` →
+    `suositella`, `antaa vastauksen` → `vastata`, `antaa hyväksynnän` →
+    `hyväksyä`).
+  - Expanded `TYPO_RANGE_HYPHEN` to catch spaced en dashes between bare numbers
+    (`1995 – 2003` → `1995–2003`, skipping dates like `ma 10.4. – pe 21.4.`).
+  - Expanded `TYPO_SANAPARI` (`jonkinverran`, `vähänaikaa`, `siltäosin`,
+    `tämäntakia`, `silläaikaa`, `tälläkertaa`).
+  - Switched `apply_fixes()` to linear-time chunked `''.join(parts)`.
+  - **⚡ Bolt #3 (`punakyna/rules.py`):** Gated `_RE_DATE_SPACE` behind
+    lookbehind-free `_RE_DATE_SPACE_GATE = re.compile(r'\d\.[ \t]+\d')`:
+    interleaved A/B **49.674 ms → 3.892 ms (−92.2%, 12.8× faster)**.
+
+- **Editing & readability suite + 3 verified rules (72 rules: 68 `verified`, 0 `chapter`, 4 `engine`):**
+  - Added safe non-destructive auto-fix helpers `apply_fixes()` and
+    `unified_diff_fixes()` in `punakyna/pipeline.py` (severity-ordered overlap
+    resolution, single-replacement default, right-to-left codepoint-safe edits).
+  - Added personal dictionary & filtering params (`ignore_words`,
+    `ignore_rules`, `min_severity`) to `check_text()`.
+  - Added `punakyna/stats.py` with Finnish readability metrics (`text_stats()`,
+    `format_stats()`: words, sentences, paragraphs, avg/max sentence length,
+    `>12`-char word ratio, LIX, reading time, severity/rule counts).
+  - Extended `punakyna/cli.py` with `--diff`, `--apply`, `--stats`,
+    `--min-severity`, `--ignore-rules`, `--ignore-words`, `--wordlist`,
+    `--officialese`, and `--profile {standard,writing,virkakieli,selkokieli}`.
+  - Added `writing` and `selkokieli` presets plus opt-in `STYLE_OFFICIALESE`
+    (`suorittaa maksu` → `maksaa`, `puitteissa`, `toimesta`) in
+    `punakyna/style.py` (`virkakieli` & `selkokieli`).
+  - Added `TYPO_ELLIPSIS_DOTS` (`....` → `…`, `warning`, `kolme-pistetta`) and
+    `TYPO_COLON_SPACE` (`esimerkki:tämä` → `esimerkki: tämä`, `warning`,
+    `kaksoispiste`).
+
+- **3 more verified rules + Bolt #1 + 3 expansions (69 rules: 65 `verified`, 0 `chapter`, 4 `engine`):**
+  - Added `TYPO_DATE_SPACE` (`1. 2. 2025` → `1.2.2025`, `24. 12.` → `24.12.`;
+    `warning`, `ajanilmaukset-paivays-ja-vuosiluku`).
+  - Added `TYPO_DEGREE_SPACE` (`20° C` / `20 ° C` → `20 °C`, `68° F` →
+    `68 °F`; `warning`, `asteen-ja-tuuman-merkit`).
+  - Added `TYPO_UNIT_CASE_COLON` (`10 %n` → `10 %:n`, `5 €lla` → `5 €:lla`;
+    `warning`, `prosenttimerkki`, `rahasummat`).
+  - Expanded `TYPO_SANAPARI` (`yhtaikaa` → `yhtä aikaa`, `kaikenaikaa` →
+    `kaiken aikaa`; both accepted by Voikko).
+  - Expanded `STYLE_PLEONASM` (`kuten esim.`, `esim. esimerkiksi`,
+    `muun muassa mm.`).
+  - Expanded `SV_AGREEMENT` for `sekä X että Y on` → `ovat` (skipping passive
+    perfect ahead).
+  - **⚡ Bolt #1 & #2 (`punakyna/rules.py`):**
+    - Gated full-text lookbehind regexes in `_check_fulltext_typo()` behind
+      C-level substring checks (`_SP_BEFORE_TRIG`, `'( '`, `' )'`, `'0'`,
+      `_MONTH_NOMS`): `_check_fulltext_typo` **1.203 ms → 0.765 ms (−36.4%)**,
+      warm `check_text` **7.727 ms → 6.911 ms (−10.6%)**.
+    - Added `_LV_END` suffix gate in `_lv_marker()` and eliminated duplicate
+      `_lv_first_fin()` call in `_r_comma_lauseenvastike()`; interleaved A/B:
+      `_lv_marker` **25.764 ms → 13.464 ms (−47.7%)**. Also bound local
+      attributes in `_r_attr_agreement()` (total calls −207k / −5.3%).
+      Reverted an `_r_comma_indirect_q()` reorder that regressed +4.8%.
+
 - **5 new verified rules + 6 rule expansions (66 rules: 62 `verified`, 0 `chapter`, 4 `engine`):**
   - Added `ADPOS_PRON_PART` (`ilman minä` → `ilman minua`, `sinä varten` →
     `sinua varten`, `vailla minä` → `vailla minua`; `error`, VISK §692, §699,

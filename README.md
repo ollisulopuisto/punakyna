@@ -45,7 +45,7 @@ joita Voikko ei kata, ja kytkettävän neurotason myöhempää käyttöä varten
    tarkkuus ensin -säännöt kongruenssi-, kieltoverbi-, pilkku-, typografia-,
    adpositio-, sanapari- ja aakkosellisuusvirheisiin. Koko kattavuus ja
    vahvistetut lähteet: [docs/coverage-map.md](docs/coverage-map.md)
-   (66 rekisteröityä sääntöä: 62 lähteellistä `verified`, 4 moottorisääntöä).
+   (76 rekisteröityä sääntöä: 72 lähteellistä `verified`, 4 moottorisääntöä).
    Kuukausi-/viikonpäivä-/vuodenaika-osumat (`CAP_COMMON_NOUN`) ovat aina
    `style`-tasoa eivätkä liputa sanakirjassa erisnimeksi tunnistettua sanaa.
 4. **Neurotaso** (`punakyna/neural.py`, oletuksena pois) — rajapinta
@@ -91,6 +91,15 @@ export PUNAKYNA_LIBVOIKKO_PATH=/polku/jossa/libvoikko.so.1           # jos ei va
 ```sh
 python -m punakyna teksti.txt          # luettava tuloste
 python -m punakyna --json teksti.txt   # JSON, merkkisijainnit alkuperäiseen tekstiin
+python -m punakyna --diff teksti.txt   # unified diff yksiselitteisistä korjauksista (ei muuta tiedostoa)
+python -m punakyna --apply teksti.txt  # tulosta teksti korjattuna stdoutiin (ei muuta tiedostoa)
+python -m punakyna --stats teksti.txt  # luettavuus- ja oikolukutilastot (LIX, pitkät sanat, lukuaika)
+python -m punakyna --html teksti.md > raportti.html  # itseensä sisältyvä offline-HTML-raportti
+python -m punakyna --format compact --fail-on warning docs/  # hakemistotarkistus editorille / CI:lle
+python -m punakyna --format github docs/                     # GitHub Actions -merkinnät
+python -m punakyna --profile selkokieli --wordlist oma_sanasto.txt teksti.txt
+python -m punakyna --add-word OmaBrändi  # tallenna sana pysyvään sanalistaan (~/.config/punakyna/wordlist.txt)
+python -m punakyna --rules               # listaa kaikki 76 sääntöä lähteineen
 cat teksti.txt | python -m punakyna
 python -m pytest tests/              # yksikkö- ja integraatiotestit
 python eval/evaluate.py              # savutestiarviointi
@@ -226,7 +235,8 @@ Teksti pysyy paikallisena oletuksena: ei pilvivälitystä, ei keräystä,
 ei automaattisia korjauksia käyttäjän tekstiin.
 
 **Kokonaistila, kehitystason rajat ja Mac-validointiaskeleet:**
-[docs/kykymatrisi.md](docs/kykymatrisi.md) - **Tutkimustausta ja
+[docs/kykymatrisi.md](docs/kykymatrisi.md) - **CLI- ja HTTP-rajapinta:**
+[docs/cli-and-api.md](docs/cli-and-api.md) - **Tutkimustausta ja
 viitteet:** [docs/research.md](docs/research.md)
 
 ## Tunnetut aukot
