@@ -1,9 +1,11 @@
-"""Itseensä sisältyvä offline-HTML-raportti Punakynän tarkistustuloksista.
+"""Itseensä sisältyvä offline-HTML-raportti ja interaktiivinen muokkaustyöpenkki.
 
 Ei ulkoisia riippuvuuksia, fontteja tai verkko-osoitteita. Kaikki teksti
-suojataan html.escape()-funktiolla (XSS-turvallinen).
+suojataan html.escape()-funktiolla ja JSON-data merkkiturvallisilla
+Unicode-pakosarjoilla (XSS-turvallinen).
 """
 import html
+import json
 
 from .pipeline import _IntervalTracker, _is_valid_span
 from .registry import BY_ID
@@ -13,19 +15,32 @@ _SEV_RANK = {'info': 0, 'style': 1, 'warning': 2, 'error': 3}
 _SEV_LABEL = {'error': 'Virhe', 'warning': 'Varoitus', 'style': 'Tyyli', 'info': 'Info'}
 
 _CSS = """
-:root { --bg: #ffffff; --fg: #1d232a; --muted: #5c6670; --card: #f6f8fa; --border: #d8dee4; --accent: #2563eb; }
+:root { --bg: #ffffff; --fg: #1d232a; --muted: #5c6670; --card: #f6f8fa; --border: #d8dee4; --accent: #2563eb; --ok: #15803d; --warn-fg: #b45309; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #12161b; --fg: #e6edf3; --muted: #9aa5b1; --card: #1b222a; --border: #303843; --accent: #60a5fa; }
+  :root { --bg: #12161b; --fg: #e6edf3; --muted: #9aa5b1; --card: #1b222a; --border: #303843; --accent: #60a5fa; --ok: #4ade80; --warn-fg: #fbbf24; }
 }
 body { font: 16px/1.6 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; }
 h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
-.stats { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .9rem 1.1rem; margin: 1rem 0 1.5rem; font-size: .92rem; }
+.stats { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .9rem 1.1rem; margin: 1rem 0 1.1rem; font-size: .92rem; }
+.wb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .6rem .85rem; margin: 0 0 .9rem; font-size: .88rem; }
+.wb-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.wb-btn { font: inherit; font-size: .84rem; padding: .28rem .68rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer; }
+.wb-btn:hover:not(:disabled) { border-color: var(--accent); }
+.wb-btn:disabled { opacity: .48; cursor: not-allowed; }
+.wb-btn.active, .wb-view-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.wb-accept.active { background: #15803d; border-color: #15803d; color: #fff; }
+.wb-ignore.active { background: #4b5563; border-color: #4b5563; color: #fff; }
+.wb-counter { margin-left: auto; font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wb-status { font-size: .82rem; color: var(--ok); }
 .doc { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; }
+.doc[hidden] { display: none; }
 mark { padding: 0 1px; border-radius: 3px; color: inherit; cursor: help; scroll-margin-top: 2rem; transition: opacity .15s ease, background-color .15s ease; }
 mark.sev-error { background: rgba(220, 38, 38, .22); border-bottom: 2px solid #dc2626; }
 mark.sev-warning { background: rgba(217, 119, 6, .22); border-bottom: 2px solid #d97706; }
 mark.sev-style { background: rgba(37, 99, 235, .18); border-bottom: 2px solid #2563eb; }
 mark.sev-info { background: rgba(107, 114, 128, .20); border-bottom: 2px solid #6b7280; }
+mark.is-accepted { background: rgba(21, 128, 61, .22); border-bottom-color: #15803d; }
+mark.is-ignored { opacity: .45; border-bottom-style: dashed; }
 mark.is-dim { background: transparent; border-bottom-color: transparent; }
 mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: pk-pulse 1.1s ease-out 2; }
 @keyframes pk-pulse {
@@ -44,7 +59,15 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 .issue.sev-error { border-left-color: #dc2626; }
 .issue.sev-warning { border-left-color: #d97706; }
 .issue.sev-style { border-left-color: #2563eb; }
+.issue.is-accepted { border-left-color: #15803d; background: rgba(21, 128, 61, .08); }
+.issue.is-ignored { opacity: .58; }
+.issue.is-conflict { border-color: #d97706; }
+.issue.is-focused { outline: 2px solid var(--accent); outline-offset: 2px; }
 .issue.is-hidden { display: none; }
+.wb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .45rem; }
+.wb-repl-select { font: inherit; font-family: ui-monospace, monospace; font-size: .82rem; padding: .22rem .4rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.wb-conflict-note { font-size: .78rem; color: var(--warn-fg); }
+.wb-conflict-note[hidden] { display: none; }
 .meta { font-size: .84rem; color: var(--muted); }
 .jump { color: var(--accent); text-decoration: none; }
 .jump:hover { text-decoration: underline; }
@@ -52,9 +75,10 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 @media print {
   :root { --bg: #ffffff; --fg: #000000; --muted: #444444; --card: #ffffff; --border: #cccccc; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; color: #000; background: #fff; }
-  .filters, .jump { display: none !important; }
+  .filters, .jump, .wb-bar, .wb-controls, .wb-status, .wb-conflict-note { display: none !important; }
   .stats, .doc, .issue { background: #fff; break-inside: avoid; }
   .issue.is-hidden { display: block; }
+  .issue.is-focused { outline: none; }
   mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; border-bottom-width: 1.5px; }
   mark.is-dim { background: transparent; border-bottom-color: transparent; }
   a { color: #000; text-decoration: none; }
@@ -62,11 +86,37 @@ mark:target { outline: 2px solid var(--accent); outline-offset: 2px; animation: 
 }
 """
 
-_FILTER_JS = """
+_WORKBENCH_JS = """
 (function () {
   var btns = document.querySelectorAll('.filter-btn');
   var issues = document.querySelectorAll('.issue');
   var marks = document.querySelectorAll('mark[data-sev]');
+  var focusedIssueId = null;
+
+  var issueById = new Map();
+  issues.forEach(function (el) {
+    var id = parseInt(el.getAttribute('data-issue-id'), 10);
+    if (!isNaN(id)) issueById.set(id, el);
+  });
+  var markById = new Map();
+  marks.forEach(function (m) {
+    var match = /^pk-issue-(\\d+)$/.exec(m.getAttribute('id') || '');
+    if (match) markById.set(parseInt(match[1], 10), m);
+  });
+
+  function setFocused(id) {
+    if (focusedIssueId !== null && issueById.has(focusedIssueId)) {
+      issueById.get(focusedIssueId).classList.remove('is-focused');
+    }
+    focusedIssueId = id;
+    if (id !== null && issueById.has(id)) {
+      var el = issueById.get(id);
+      el.classList.add('is-focused');
+      if (typeof el.focus === 'function') el.focus();
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   btns.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var sev = btn.getAttribute('data-sev');
@@ -81,10 +131,377 @@ _FILTER_JS = """
       marks.forEach(function (m) {
         m.classList.toggle('is-dim', sev !== 'all' && m.getAttribute('data-sev') !== sev);
       });
+      if (focusedIssueId !== null && issueById.has(focusedIssueId) &&
+          issueById.get(focusedIssueId).classList.contains('is-hidden')) {
+        setFocused(null);
+      }
     });
   });
+
+  var dataEl = document.getElementById('pk-data');
+  if (!dataEl) return;
+  var data;
+  try {
+    data = JSON.parse(dataEl.textContent || '{}');
+  } catch (e) {
+    return;
+  }
+  var rawText = typeof data.text === 'string' ? data.text : '';
+  var codepoints = Array.from(rawText);
+  var suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+  var sevRank = { info: 0, style: 1, warning: 2, error: 3 };
+  var byId = new Map();
+  var replaceable = [];
+  suggestions.forEach(function (item) {
+    byId.set(item.id, item);
+    if (Array.isArray(item.replacements) && item.replacements.length > 0) {
+      replaceable.push(item);
+    }
+  });
+  var sortedReplaceable = replaceable.slice().sort(function (a, b) {
+    var ra = Object.prototype.hasOwnProperty.call(sevRank, a.severity) ? sevRank[a.severity] : 0;
+    var rb = Object.prototype.hasOwnProperty.call(sevRank, b.severity) ? sevRank[b.severity] : 0;
+    return (rb - ra) || (a.start - b.start) || (a.end - b.end) || (a.id - b.id);
+  });
+
+  var accepted = new Map();
+  var ignored = new Set();
+  var selectedRepl = new Map();
+
+  var counterEl = document.getElementById('pk-counter');
+  var statusEl = document.getElementById('pk-status');
+  var acceptAllBtn = document.getElementById('pk-accept-all');
+  var clearAllBtn = document.getElementById('pk-clear-all');
+  var copyBtn = document.getElementById('pk-copy-fixed');
+  var downloadBtn = document.getElementById('pk-download-txt');
+  var docOriginal = document.getElementById('pk-doc-original');
+  var docFixed = document.getElementById('pk-doc-fixed');
+  var viewBtns = document.querySelectorAll('.wb-view-btn');
+
+  var acceptBtnById = new Map();
+  document.querySelectorAll('.wb-accept').forEach(function (btn) {
+    var id = parseInt(btn.getAttribute('data-issue-id'), 10);
+    if (!isNaN(id)) acceptBtnById.set(id, btn);
+  });
+  var ignoreBtnById = new Map();
+  document.querySelectorAll('.wb-ignore').forEach(function (btn) {
+    var id = parseInt(btn.getAttribute('data-issue-id'), 10);
+    if (!isNaN(id)) ignoreBtnById.set(id, btn);
+  });
+  var conflictNoteById = new Map();
+  document.querySelectorAll('.wb-conflict-note').forEach(function (el) {
+    var id = parseInt(el.getAttribute('data-conflict-for'), 10);
+    if (!isNaN(id)) conflictNoteById.set(id, el);
+  });
+
+  function overlaps(a, b) {
+    return a.start < b.end && b.start < a.end;
+  }
+
+  function hasAcceptedConflict(item) {
+    var conflict = false;
+    accepted.forEach(function (_replIdx, accId) {
+      if (conflict || accId === item.id) return;
+      var other = byId.get(accId);
+      if (other && overlaps(item, other)) conflict = true;
+    });
+    return conflict;
+  }
+
+  function buildFixedText() {
+    if (accepted.size === 0) return rawText;
+    var active = [];
+    accepted.forEach(function (replIdx, id) {
+      var item = byId.get(id);
+      if (!item || !Array.isArray(item.replacements) || item.replacements.length === 0) return;
+      var repl = item.replacements[replIdx] !== undefined ? item.replacements[replIdx] : item.replacements[0];
+      active.push({ item: item, repl: repl });
+    });
+    if (active.length === 0) return rawText;
+    active.sort(function (a, b) {
+      return (a.item.start - b.item.start) || (a.item.end - b.item.end) || (a.item.id - b.item.id);
+    });
+    var out = [];
+    var cur = 0;
+    for (var i = 0; i < active.length; i++) {
+      var s = active[i].item;
+      if (s.start < cur) continue;
+      if (s.start > cur) out.push(codepoints.slice(cur, s.start).join(''));
+      out.push(active[i].repl);
+      cur = s.end;
+    }
+    if (cur < codepoints.length) out.push(codepoints.slice(cur).join(''));
+    return out.join('');
+  }
+
+  function setStatus(msg) {
+    if (statusEl) statusEl.textContent = msg;
+  }
+
+  function syncUI() {
+    if (counterEl) {
+      counterEl.textContent = 'Hyväksytty ' + accepted.size + ' / ' + replaceable.length + ' · Ohitettu ' + ignored.size;
+    }
+    if (acceptAllBtn) acceptAllBtn.disabled = replaceable.length === 0;
+    // Tyhjennä on käytettävissä aina kun nollattavaa on: myös rivit, joilla ei ole
+    // kelvollista jaksotusta, voi ohittaa, eikä payload silloin kanna yhtään ehdotusta.
+    if (clearAllBtn) clearAllBtn.disabled = (accepted.size === 0 && ignored.size === 0);
+
+    acceptBtnById.forEach(function (btn, id) {
+      var item = byId.get(id);
+      var isAcc = accepted.has(id);
+      var isConf = !isAcc && item ? hasAcceptedConflict(item) : false;
+      btn.classList.toggle('active', isAcc);
+      btn.setAttribute('aria-pressed', isAcc ? 'true' : 'false');
+      btn.disabled = isConf;
+      if (isConf) {
+        btn.setAttribute('title', 'Päällekkäinen hyväksytyn korjauksen kanssa');
+        btn.setAttribute('aria-disabled', 'true');
+      } else {
+        btn.removeAttribute('title');
+        btn.removeAttribute('aria-disabled');
+      }
+      var el = issueById.get(id);
+      if (el) {
+        el.classList.toggle('is-accepted', isAcc);
+        el.classList.toggle('is-conflict', isConf);
+      }
+      var note = conflictNoteById.get(id);
+      if (note) note.hidden = !isConf;
+    });
+
+    ignoreBtnById.forEach(function (btn, id) {
+      var isIgn = ignored.has(id);
+      btn.classList.toggle('active', isIgn);
+      btn.setAttribute('aria-pressed', isIgn ? 'true' : 'false');
+      var el = issueById.get(id);
+      if (el) el.classList.toggle('is-ignored', isIgn);
+    });
+
+    markById.forEach(function (m, id) {
+      m.classList.toggle('is-accepted', accepted.has(id));
+      m.classList.toggle('is-ignored', ignored.has(id));
+    });
+
+    if (docFixed) docFixed.textContent = buildFixedText();
+  }
+
+  function toggleAccept(id) {
+    var item = byId.get(id);
+    if (!item || !Array.isArray(item.replacements) || item.replacements.length === 0) return;
+    if (accepted.has(id)) {
+      accepted.delete(id);
+    } else {
+      if (hasAcceptedConflict(item)) return;
+      ignored.delete(id);
+      accepted.set(id, selectedRepl.has(id) ? selectedRepl.get(id) : 0);
+    }
+    syncUI();
+  }
+
+  function toggleIgnore(id) {
+    if (ignored.has(id)) {
+      ignored.delete(id);
+    } else {
+      accepted.delete(id);
+      ignored.add(id);
+    }
+    syncUI();
+  }
+
+  acceptBtnById.forEach(function (btn, id) {
+    btn.addEventListener('click', function () {
+      toggleAccept(id);
+    });
+  });
+
+  ignoreBtnById.forEach(function (btn, id) {
+    btn.addEventListener('click', function () {
+      toggleIgnore(id);
+    });
+  });
+
+  document.querySelectorAll('.wb-repl-select').forEach(function (sel) {
+    var id = parseInt(sel.getAttribute('data-issue-id'), 10);
+    if (isNaN(id)) return;
+    sel.addEventListener('change', function () {
+      var rIdx = parseInt(sel.value, 10);
+      if (isNaN(rIdx) || rIdx < 0) rIdx = 0;
+      selectedRepl.set(id, rIdx);
+      if (accepted.has(id)) {
+        accepted.set(id, rIdx);
+      }
+      syncUI();
+    });
+  });
+
+  if (acceptAllBtn) {
+    acceptAllBtn.addEventListener('click', function () {
+      accepted.clear();
+      sortedReplaceable.forEach(function (item) {
+        if (ignored.has(item.id)) return;
+        if (hasAcceptedConflict(item)) return;
+        accepted.set(item.id, selectedRepl.has(item.id) ? selectedRepl.get(item.id) : 0);
+      });
+      setStatus('');
+      syncUI();
+    });
+  }
+
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener('click', function () {
+      accepted.clear();
+      ignored.clear();
+      setStatus('');
+      syncUI();
+    });
+  }
+
+  viewBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var view = btn.getAttribute('data-view');
+      var showFixed = view === 'fixed';
+      viewBtns.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (docOriginal) docOriginal.hidden = showFixed;
+      if (docFixed) {
+        if (showFixed) docFixed.textContent = buildFixedText();
+        docFixed.hidden = !showFixed;
+      }
+    });
+  });
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', 'readonly');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    if (typeof ta.select === 'function') ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    setStatus(ok ? 'Kopioitu leikepöydälle.' : 'Kopiointi epäonnistui.');
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var fixed = buildFixedText();
+      if (typeof navigator !== 'undefined' && navigator.clipboard &&
+          typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(fixed).then(function () {
+          setStatus('Kopioitu leikepöydälle.');
+        }, function () {
+          fallbackCopy(fixed);
+        });
+      } else {
+        fallbackCopy(fixed);
+      }
+    });
+  }
+
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', function () {
+      var fixed = buildFixedText();
+      var blob = new Blob([fixed], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'korjattu.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatus('Tiedosto ladattu.');
+    });
+  }
+
+  issueById.forEach(function (el, id) {
+    el.addEventListener('click', function () {
+      if (focusedIssueId !== id) {
+        if (focusedIssueId !== null && issueById.has(focusedIssueId)) {
+          issueById.get(focusedIssueId).classList.remove('is-focused');
+        }
+        focusedIssueId = id;
+        el.classList.add('is-focused');
+      }
+    });
+  });
+
+  function isEditableTarget(el) {
+    if (!el) return false;
+    var tag = el.tagName ? el.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    // Painikkeella tai linkilla fokusoituna näppäimet kuuluvat kontrollille:
+    // j/k/a/i eivät saa kaapata niitä (esim. Enter tai välilyönti).
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
+    if (el.isContentEditable) return true;
+    if (typeof el.closest !== 'function') return false;
+    if (el.closest('[contenteditable="true"]')) return true;
+    if (el.closest('button, a, [role="button"]')) return true;
+    return false;
+  }
+
+  document.addEventListener('keydown', function (evt) {
+    if (!evt || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+    if (isEditableTarget(evt.target)) return;
+    var key = evt.key;
+    if (key === 'j' || key === 'k') {
+      var vis = [];
+      issues.forEach(function (el) {
+        if (!el.classList.contains('is-hidden')) vis.push(el);
+      });
+      if (vis.length === 0) return;
+      var curIdx = -1;
+      for (var i = 0; i < vis.length; i++) {
+        if (parseInt(vis[i].getAttribute('data-issue-id'), 10) === focusedIssueId) {
+          curIdx = i;
+          break;
+        }
+      }
+      var nextIdx;
+      if (key === 'j') nextIdx = curIdx < 0 ? 0 : (curIdx + 1) % vis.length;
+      else nextIdx = curIdx < 0 ? vis.length - 1 : (curIdx - 1 + vis.length) % vis.length;
+      var nextId = parseInt(vis[nextIdx].getAttribute('data-issue-id'), 10);
+      if (!isNaN(nextId)) {
+        setFocused(nextId);
+        if (typeof evt.preventDefault === 'function') evt.preventDefault();
+      }
+    } else if (key === 'a') {
+      if (focusedIssueId === null) return;
+      toggleAccept(focusedIssueId);
+      if (typeof evt.preventDefault === 'function') evt.preventDefault();
+    } else if (key === 'i') {
+      if (focusedIssueId === null) return;
+      toggleIgnore(focusedIssueId);
+      if (typeof evt.preventDefault === 'function') evt.preventDefault();
+    }
+  });
+
+  syncUI();
 })();
 """
+
+
+def _safe_json_for_script(obj):
+    """Sarjoita JSON turvallisesti inline <script type="application/json"> -tagiin."""
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace('<', '\\u003c')
+        .replace('>', '\\u003e')
+        .replace('&', '\\u0026')
+        .replace('\u2028', '\\u2028')
+        .replace('\u2029', '\\u2029')
+    )
 
 
 def _render_highlighted_text(text, suggestions):
@@ -122,7 +539,7 @@ def _render_highlighted_text(text, suggestions):
 
 
 def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
-    """Palauta kokonainen, turvallisesti escapoitu HTML-dokumentti."""
+    """Palauta kokonainen, turvallisesti escapoitu interaktiivinen HTML-dokumentti."""
     st = text_stats(text, suggestions)
     sev = st['counts_by_severity']
     mins, secs = divmod(st['reading_time_sec'], 60)
@@ -130,17 +547,32 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     ttr_pct = round(st['type_token_ratio'] * 100.0, 1)
     highlighted, chosen_ids = _render_highlighted_text(text, suggestions)
     text_len = len(text)
+    payload_suggestions = []
+    replaceable_total = 0
     items = []
     for idx, s in enumerate(suggestions, 1):
         spec = BY_ID.get(s.rule)
-        frag = html.escape(text[s.start:s.end]) if _is_valid_span(s.start, s.end, text_len) else ''
+        valid_span = _is_valid_span(s.start, s.end, text_len)
+        repls = list(s.replacements) if s.replacements else []
+        if valid_span:
+            payload_suggestions.append({
+                'id': idx,
+                'rule': s.rule,
+                'severity': s.severity,
+                'start': s.start,
+                'end': s.end,
+                'replacements': repls,
+            })
+            if repls:
+                replaceable_total += 1
+        frag = html.escape(text[s.start:s.end]) if valid_span else ''
         msg = html.escape(s.message)
         rule_id = html.escape(s.rule)
         esc_sev = html.escape(s.severity)
         label = html.escape(_SEV_LABEL.get(s.severity, s.severity))
         repl_html = ''
-        if s.replacements:
-            chips = ', '.join(f'<span class="repl">{html.escape(r)}</span>' for r in s.replacements)
+        if repls:
+            chips = ', '.join(f'<span class="repl">{html.escape(r)}</span>' for r in repls)
             repl_html = f'<div class="meta">Ehdotus: {chips}</div>'
         jump_html = ''
         if idx in chosen_ids:
@@ -149,11 +581,37 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
         if spec and spec.sources:
             src_url = html.escape(spec.sources[0])
             src_html = f' · <a href="{src_url}" rel="noopener noreferrer">Lähde</a>'
+        ctrl_parts = []
+        if valid_span and repls:
+            if len(repls) > 1:
+                opts = ''.join(
+                    f'<option value="{r_idx}">{html.escape(r)}</option>'
+                    for r_idx, r in enumerate(repls)
+                )
+                ctrl_parts.append(
+                    f'<select class="wb-repl-select" data-issue-id="{idx}" '
+                    f'aria-label="Valitse korvausehdotus">{opts}</select>'
+                )
+            ctrl_parts.append(
+                f'<button type="button" class="wb-btn wb-accept" data-action="accept" '
+                f'data-issue-id="{idx}" aria-pressed="false">Hyväksy</button>'
+            )
+        ctrl_parts.append(
+            f'<button type="button" class="wb-btn wb-ignore" data-action="ignore" '
+            f'data-issue-id="{idx}" aria-pressed="false">Ohita</button>'
+        )
+        if valid_span and repls:
+            ctrl_parts.append(
+                f'<span class="wb-conflict-note" data-conflict-for="{idx}" hidden>'
+                'Päällekkäinen hyväksytyn kanssa</span>'
+            )
+        controls_html = f'<div class="wb-controls">{" ".join(ctrl_parts)}</div>'
         items.append(
-            f'<div class="issue sev-{esc_sev}" data-sev="{esc_sev}">'
+            f'<div class="issue sev-{esc_sev}" data-sev="{esc_sev}" data-issue-id="{idx}" tabindex="-1">'
             f'<div><strong>{label}</strong> · <code>{rule_id}</code> · "{frag}"</div>'
             f'<div>{msg}</div>{repl_html}'
             f'<div class="meta">Merkit {s.start}–{s.end}{jump_html}{src_html}</div>'
+            f'{controls_html}'
             f'</div>'
         )
     issues_html = '\n'.join(items) if items else '<p class="meta">Ei havaittuja virheitä.</p>'
@@ -166,7 +624,28 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
         f'  <button type="button" class="filter-btn sev-info" data-sev="info" aria-pressed="false">Info ({sev["info"]})</button>\n'
         '</div>'
     )
+    accept_all_disabled = ' disabled' if replaceable_total == 0 else ''
+    workbench_bar = (
+        '<div class="wb-bar" role="toolbar" aria-label="Muokkaustyökalut">\n'
+        '  <div class="wb-group" role="group" aria-label="Näkymä">\n'
+        '    <button type="button" class="wb-btn wb-view-btn active" data-view="original" aria-pressed="true">Alkuperäinen</button>\n'
+        '    <button type="button" class="wb-btn wb-view-btn" data-view="fixed" aria-pressed="false">Korjattu teksti</button>\n'
+        '  </div>\n'
+        '  <div class="wb-group">\n'
+        f'    <button type="button" class="wb-btn" id="pk-accept-all"{accept_all_disabled}>Hyväksy kaikki</button>\n'
+        '    <button type="button" class="wb-btn" id="pk-clear-all" disabled>Tyhjennä</button>\n'
+        '  </div>\n'
+        '  <div class="wb-group">\n'
+        '    <button type="button" class="wb-btn" id="pk-copy-fixed">Kopioi korjattu teksti</button>\n'
+        '    <button type="button" class="wb-btn" id="pk-download-txt">Lataa .txt</button>\n'
+        '  </div>\n'
+        f'  <span class="wb-counter" id="pk-counter" aria-live="polite">Hyväksytty 0 / {replaceable_total} · Ohitettu 0</span>\n'
+        '  <span class="wb-status" id="pk-status" aria-live="polite"></span>\n'
+        '</div>'
+    )
+    payload_json = _safe_json_for_script({'text': text, 'suggestions': payload_suggestions})
     esc_title = html.escape(title)
+    esc_plain = html.escape(text)
     return f"""<!doctype html>
 <html lang="fi">
 <head>
@@ -187,11 +666,14 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
   <span><strong>Lukuaika:</strong> ~{read_str}</span>
   <span><strong>Havainnot:</strong> {st['total_suggestions']} ({sev['error']} virhe, {sev['warning']} varoitus, {sev['style']} tyyli, {sev['info']} info)</span>
 </div>
-<div class="doc">{highlighted}</div>
+{workbench_bar}
+<div class="doc" id="pk-doc-original">{highlighted}</div>
+<div class="doc doc-fixed" id="pk-doc-fixed" hidden>{esc_plain}</div>
 <h2>Havainnot ({len(suggestions)})</h2>
 {filters_html}
 {issues_html}
-<script type="text/javascript">{_FILTER_JS}</script>
+<script type="application/json" id="pk-data">{payload_json}</script>
+<script type="text/javascript">{_WORKBENCH_JS}</script>
 </body>
 </html>
 """

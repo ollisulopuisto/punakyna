@@ -137,6 +137,14 @@ RULES_MATRIX = {
         'Paino on 5 kg. ja pituus on 2 m.',
         'Paino on 5 kg ja pituus on 2 m.',
     ),
+    'TYPO_DOUBLE_DOT': (
+        'Tämä on testi..',
+        'Tämä on testi.',
+    ),
+    'TYPO_UNIT_POWER': (
+        'Asunnon pinta-ala on 50 m2.',
+        'Asunnon pinta-ala on 50 m².',
+    ),
     'TYPO_PUNCT_SPACE': (
         'Mitä kuuluu?Hyvää.',
         'Mitä kuuluu? Hyvää.',

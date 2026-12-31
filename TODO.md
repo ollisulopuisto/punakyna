@@ -1,5 +1,14 @@
 # TODO
 
+## 2026-12-30 (wave 5): interaktiivinen HTML-muokkain, `scripts/bench.py`, erä 7 (78 sääntöä) & Wikipedia-tarkistus
+
+- Tehty 3 rinnakkaisen aliohjelma-agentin + Wikipedia-tarkistuksen avulla (`feat/workbench-bench-and-batch7`):
+  - **Interaktiivinen HTML-muokkain (`punakyna/report.py`, `tests/test_report_workbench.py`):** Hyväksy/Ohita-painikkeet, päällekkäisten korjausten esto, monivaihtoehtoinen `<select>`, **Hyväksy kaikki** / **Tyhjennä**, koodipisteturvallinen esikatselu (`Array.from(text)`), **Kopioi korjattu teksti**, **Lataa .txt** ja `j`/`k`/`a`/`i`-näppäinoikotiet. Ei ulkoisia riippuvuuksia; XSS-suojattu JSON (`<`, `>`, `&`, `\u2028`, `\u2029`).
+  - **Toistettava suorituskykymittari (`scripts/bench.py`, `tests/test_bench_script.py`):** korjaa PR #79:n kohdan #25. Sisältää kone/Python/`libvoikko`/git-metadatat, `libvoikko`-välimuistin tyhjennyksen kylmäajoille, lomitetut kierrokset (mediaani/IQR/min/max) sekä `--json`- ja `--quick`-tilat.
+  - **Erä 7 (`tests/test_batch7_rules.py`, 78 sääntöä: 74 `verified`, 0 `chapter`, 4 `engine`):** uudet `TYPO_DOUBLE_DOT` ja `TYPO_UNIT_POWER`, laajennettu `_DEC_UNITS` (`°F`, `$`, `£`), sekä 13 Kotus-virkakielen `(verbi, substantiivi)`-paria `STYLE_OFFICIALESE`:een. Päivitetty `tests/test_rule_accuracy_matrix.py` ja `tests/test_api_logic.py`.
+  - **Wikipedia-sweep (`scripts/wiki_sweep.py`, 12 artikkelia / 50 068 sanaa):** Wave 3–6 + PR #79: 1/1 tosi osuma (`TYPO_NUM_HYPHEN`: `3,5 litraisella`), 0 väärää hälytystä. Erä 7: 1/1 tosi osuma (`TYPO_DOUBLE_DOT`: `ym..`), 0 väärää hälytystä.
+- Seuraavaksi: kappaletason `STYLE_REPETITION` (toisteiset virkkeiden alut, opt-in) ja `docs/style-advice.md`-päivitys LibreOffice-profiilivalikolle.
+
 ## 2026-12-30 (wave 4): erä 6 (76 sääntöä), Bolt #6, CLI `--context`/`--max-issues` & string-profiilit
 
 - Tehty 4 rinnakkaisen aliohjelma-agentin + integraation avulla (työpuussa `feat/batch-66-rules` päällä):
