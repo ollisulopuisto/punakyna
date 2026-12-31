@@ -1,14 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.1.33 (2026-12-31)
 
+- **LibreOffice extension is now part of every release.** Install
+  `punakyna-full-macos.oxt` once; LibreOffice then finds new versions through
+  its own extension update check. This is the first public release with a working
+  update feed.
+- **Capitalised typos:** a word with the same letter three times in a row
+  (`Sielllä`, `Itävalllan`) is now reported as a spelling error, not as a possible name.
+- **Fewer false alarms:** no comma is suggested before `sillä` when it is a pronoun
+  (`Lisäksi sillä oli...`), and `esimerkiksi mm` is accepted when `mm` means millimetres.
+- **`--ignore-words`:** the help now says that it also covers Kotus compound findings.
+- **Releases are automatic (`.github/workflows/release.yml`, `scripts/release.py`):**
+  merging a version change tests, builds, publishes and updates the feed. Fixed the second
+  build that started after publishing, and a dead LibreOffice download link.
+
+## 0.1.32 (2026-12-31)
+
+- **Evaluation on real mistakes (PR #95: `eval/wikiedits.py`, `eval/score_wikiedits.py`):**
+  corrections by Finnish Wikipedia editors, scored for precision, recall and F0.5
+  (`eval/RESULTS.md`). `eval/evaluate.py` now counts `warning` findings; earlier
+  "0 / 41 false alarms" figures covered only `error` and `style`.
+- **Speed (PR #93, #94):** `text_stats()` uses about 30 % and HTML reports about 12 %
+  less CPU time.
 - **PR #92 (Wave 14 + PR #81–#91 review follow-ups):**
   - **PR #81–#91 review follow-ups (`tests/test_review_followups_92.py`):**
     - **#81 (`CHANGELOG.md`):** Removed duplicate #80 `import pytest` bullet and corrected `24/24` → `22/22` repo `.md` files.
     - **#82 (`.github/workflows/ci.yml`):** Added `fetch-depth: 0` so baseline-pinned parity tests run in CI instead of skipping.
     - **#83 (`kokopäivän`):** Verified against Kotus 2024 (`kokopäivä` is not a headword; kept `kokopäivän → koko päivän`).
     - **#84 (`punakyna/pipeline.py`):** Verified all symbols outside `_FAST_TOK_RE` group 3 tokenize as `Token.UNKNOWN (4)` in `libvoikko 4.3.3`; documented `use_shared_cache` gate and non-word `lower` behavior.
-    - **#85 (`punakyna/rules.py`, `tests/test_batch9_rules.py`):** Removed `('yli', 'päätään') → 'ylipäätään'` (can match literal *"vesi nousi yli päätään"*); verified `todenperään` is not a Kotus 2024 headword while *toden perään* is a standard idiom.
+    - **#85 (`punakyna/rules.py`, `tests/test_review_followups_92.py`):** Removed `('yli', 'päätään') → 'ylipäätään'` (can match literal *"vesi nousi yli päätään"*); verified `todenperään` is not a Kotus 2024 headword while *toden perään* is a standard idiom.
     - **#87 (`punakyna/api.py`):** Updated `--no-default-token` startup message to guide users to `--enroll-app <nimi>` (`_skip_suggest` 28-char cap intentionally kept; pinned by `test_cold_suggest.py`).
     - **#88 (`.github/workflows/macos-app.yml`, `packaging/macos/build_app.py`):** `corresponding-sources` step now collects missing files and exits `1` instead of silently skipping; added `_list_staged_dylibs()` filtering `STAGING_LIBS` to regular/symlinked `.dylib` files only.
     - **#89 (`punakyna/kotus.py`):** Added `MAX_KOTUS_BYTES = 64 * 1024 * 1024` bounded download read before SHA-256 verification.
@@ -544,9 +565,6 @@
   - Expanded `TYPO_SANAPARI` to preserve clitics (e.g. `"Kokoajanhan"` →
     `"Koko ajanhan"`).
   - Synced `README.md` rule-layer summary and test count.
-
-## Unreleased (merged in #74)
-
 - **Verified sources & expansions (61 rules total; 0 FP on 24-article fi.wikipedia sweep):**
   - Promoted `POSTP_PRON_CASE` to `verified` (VISK §687, §691) and expanded it
     from 2 to **13 genitive postpositions** (`kanssa`, `mielestä`, `luona`,
@@ -560,9 +578,6 @@
     `konjunktiot-ihmettelin-etta-selviaako-asia`).
   - Expanded `TYPO_SPACE_BEFORE_PUNCT` to catch stray spaces before `.`
     (skips `...` and `.env`-style names) and `TYPO_ABBR_DOT` to include `ks`.
-
-## Unreleased (stacked on #72)
-
 - **New rules (60 total in registry; 0 FP on 24-article fi.wikipedia sweep):**
   - `TYPO_NUM_HYPHEN` (`1990 luvulla` → `1990-luvulla`, `20 vuotias` →
     `20-vuotias`; skips `"10 lukua"` / `"5 luvun"` and `"10 vuotta vanha"`;
@@ -577,9 +592,6 @@
     `ensivuonna`, `viimeviikolla`, `tänäpäivänä`, `tällähetkellä`,
     `sitävastoin`, `yhtälailla`, `ennenpitkää`, `näinollen`, `senverran`,
     `kertakaikkiaan`, `tarkalleenottaen`).
-
-## 0.1.32 (2026-12-29)
-
 - **Refactor (`punakyna/rules.py`):** Cut `rules.py` from 2,000 to **865 lines**
   (748 non-blank, **−56.8%**) using a precomputed per-sentence `_Ctx` (shared
   lowercase tokens, word set, gaps, whitespace flags, and `add()` emitter),
@@ -647,6 +659,8 @@
     `TYPO_SANAPARI`.
 
 ## 0.1.31 (2026-12-14)
+
+Not published separately; first released in 0.1.32.
 
 - `NUM_NOUN_CASE` huomauttaa nyt myös numeroilla kirjoitetun määrän jälkeen
   olevasta nominatiivista (esim. "osti 5 kirja"). Tarkistus koskee irrallisia

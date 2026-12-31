@@ -69,6 +69,9 @@ näytetään vain tarkemmin perusteltu sääntötason osuma.
 # macOS: Punakynä.app (GitHub Releases) - vedä Ohjelmiin; ei vaadi brew'ta eikä uv:ta.
 # Rakennus: python3 packaging/macos/build_app.py (ks. packaging/macos/)
 
+# LibreOffice (Apple Silicon): avaa punakyna-full-macos.oxt (GitHub Releases).
+# Päivitykset: Työkalut > Laajennukset > Tarkista päivitykset.
+
 # komennoksi (esim. Postilaatikkoa varten): antaa komennon `punakyna`
 uv tool install git+https://github.com/ollisulopuisto/punakyna
 
@@ -235,7 +238,7 @@ Punakynä on jaettu paikallinen oikolukumoottori:
    (kehitystason profiili, ks. docs/kykymatrisi.md).
 6. **macOS** (`packaging/macos/`, `Punakynä.app`): itsenäinen,
    Developer ID -allekirjoitettu ja notarisoitu arm64-sovelluspaketti ja DMG
-   (GitHub Releases, `.github/workflows/macos-app.yml`), jota Postilaatikko
+   (GitHub Releases, `.github/workflows/release.yml`), jota Postilaatikko
    asentaa ja käynnistää sisäisenä palveluna. Lisäksi erillinen
    `NSSpellServer`-luonnos (`adapters/macos/Punakyna.service/`, kääntämätön,
    ks. docs/macos-integration.md ja docs/kykymatrisi.md).

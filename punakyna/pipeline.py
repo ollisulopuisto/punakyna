@@ -279,7 +279,14 @@ def _lev(a, b, limit=3):
         prev = cur
     return prev[-1]
 
+_RE_TRIPLE_LETTER = re.compile(r'\b(?=[a-zåäö]{5})[a-zåäö]*?([a-zåäö])\1\1')
+
+
 def _is_probably_name(tok):
+    # Kolme samaa kirjainta peräkkäin on näppäilyvirhe myös isolla alkavassa sanassa
+    # ("Itävalllan"); alle viisikirjaimiset osat ("Hmmm", "Aaa-alue") jäävät huomautuksiksi.
+    if tok.text[:1].isupper() and _RE_TRIPLE_LETTER.search(tok.lower):
+        return False
     return tok.text[:1].isupper()
 
 

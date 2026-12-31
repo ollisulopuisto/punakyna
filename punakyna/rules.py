@@ -1289,6 +1289,9 @@ def _r_comma_rinnastus(c):
         else:
             if i + 1 >= len(c.words):
                 continue
+            # Ilman edeltävää persoonamuotoa "sillä" on pronomini ("Lisäksi sillä oli...").
+            if not any(_neg_base(c.low[j]) in _KIELTO or _fin_any(c.an(j)) for j in range(i)):
+                continue
             if (_neg_base(c.low[i + 1]) in _KIELTO and c.low[i + 1] not in _NEG_3RD) or (_neg_base(c.low[i + 1]) not in _KIELTO and not _fin_pers(c.an(i + 1), act3=True)):
                 continue
         t = c.words[i].text
@@ -1509,6 +1512,8 @@ def _r_pleonasm(c):
         k = len(seq)
         for i in range(n - k + 1):
             if tuple(c.low[i:i + k]) == seq and all(c.empty[i:i + k - 1]):
+                if seq[-1] == 'mm' and c.text[c.words[i + k - 1].end:][:1] != '.':
+                    continue  # millimetri, ei "muun muassa"
                 c.add(c.words[i].start, c.words[i + k - 1].end, msg, rule='STYLE_PLEONASM', sev='style')
 
 

@@ -187,7 +187,8 @@ def build_parser():
     p.add_argument('--only-rules', default='', metavar='SÄÄNTÖ,...',
                    help='näytä vain luetellut sääntö-id:t (pilkulla erotettuna)')
     p.add_argument('--ignore-words', default='', metavar='SANA,...',
-                   help='ohita luetellut sanat oikeinkirjoitustarkistuksessa (pilkulla erotettuna)')
+                   help='ohita luetellut sanat (SPELL, SPELL_UNKNOWN ja Kotus-yhdyssanat; pilkulla erotettuna). '
+                        'Erilleen kirjoitettu yhdyssana annetaan kuten tekstissä, esim. "kaupungin osa"')
     p.add_argument('--wordlist', metavar='TIEDOSTO',
                    help='oma sanalista (yksi sana rivillä, #-kommentit ohitetaan)')
     p.add_argument('--no-user-wordlist', action='store_true',
