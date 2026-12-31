@@ -1,5 +1,13 @@
 # TODO
 
+## 2026-12-31 (Roadmap #3): Kotus *Nykysuomen sanalista 2024* (CC BY 4.0) -tuonti & yhdyssanaprototyyppi
+
+- Tehty haaraan `feat/kotus-compound-prototype` (pinottu PR #88:n päälle; ei kolmannen osapuolen dataa repoon):
+  - **`punakyna/kotus.py` & `scripts/import_kotus.py`:** lataa ja indeksoi Kotuksen sanalistan (`104 261` hakusanaa, `297` erilleen kirjoitettavaa paria, `113` Voikon virheellisesti hyväksymää yhteenkirjoitusta) SHA-256-tarkistuksella ja `ATTRIBUTION.txt`-viitteellä hakemistoon `$PUNAKYNA_DATA/kotus` tai `~/.cache/punakyna/kotus` (estää oletuksena kirjoituksen git-repon sisään).
+  - **Protokolla/tarkkuus:** `eval/smoke_clean.jsonl` `0/41` (molemmat tilat); 12 `fi.wikipedia`-artikkelia (50 068 sanaa): `COMPOUND_KOTUS_APART` **1/1 tosi osuma** (`niinkuin` → `niin kuin`), **0 väärää hälytystä**; `COMPOUND_KOTUS_JOIN` (`--include-splits`) 14 osumaa (esim. `Kaupungin osa`, mutta myös `Lapuan liike` → pidettävä opt-in-tilassa).
+  - Yksikkötestit: `tests/test_kotus_compounds.py` (8 testiä synteettisellä testidatalla, ei verkkoa).
+- Seuraavaksi: kytke halutessasi `--kotus` CLI:hin tai arvioi `COMPOUND_KOTUS_APART`-sääntöjen yhdistämistä oletusputkeen laajemmalla korpuksella; tai siirry **Roadmap #4**:ään (pilkku-/syntaksisäännöt).
+
 ## 2026-12-30 (wave 11): selainlaajennoksen parannukset & `ignore_words`-pikapolku
 
 - Tehty 2 rinnakkaisen aliohjelma-agentin avulla (`feat/wave11-bolt10-suggest-and-batch10`, pinottu PR #85:n päälle):

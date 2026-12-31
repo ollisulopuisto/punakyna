@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Roadmap #3: CC BY 4.0 Kotus *Nykysuomen sanalista* external importer & compound-error prototype:**
+  - **`punakyna/kotus.py`, `scripts/import_kotus.py`, `tests/test_kotus_compounds.py`:**
+    External-only importer for `https://kaino.kotus.fi/lataa/nykysuomensanalista2024.txt`
+    (CC BY 4.0, SHA-256 verified: `bfa3d6a6…4473cb3`; writes `kotus_index.json` +
+    `ATTRIBUTION.txt` to `$PUNAKYNA_DATA/kotus` or `~/.cache/punakyna/kotus`,
+    refusing git repo paths by default; zero third-party data committed).
+  - **Opt-in compound prototype (`check_compounds_kotus()`):**
+    - `COMPOUND_KOTUS_APART` (default on in prototype, `severity='info'`):
+      297 official 2-word Kotus multiword entries whose closed join is not a
+      Kotus headword (113 wrongly accepted by `voikko.spell()`, e.g.
+      `suomenkieli` → `suomen kieli`, `englanninkieli` → `englannin kieli`,
+      `niinkuin` → `niin kuin`).
+    - `COMPOUND_KOTUS_JOIN` (`include_splits=True`, opt-in advisory): flags
+      space-separated pairs forming a Kotus headword (`tieto kone` → `tietokone`),
+      skipping stopwords, short words, and official multiword entries.
+  - **Measured precision on real Kotus 2024 (104,261 headwords, 297 apart pairs):**
+    - `eval/smoke_clean.jsonl` (41 sentences): `0` apart, `0` join hits.
+    - `fi.wikipedia` (12 articles / 50,068 words): `COMPOUND_KOTUS_APART` **1/1
+      true positive** (`niinkuin` → `niin kuin` in *Matematiikka*), **0 false
+      positives**; `COMPOUND_KOTUS_JOIN` 14 hits (mix of true catches like
+      `Kaupungin osa` → `Kaupunginosa` and ambiguous/proper-name cases like
+      `Lapuan liike` and `Suomen ruotsalainen`, confirming why join mode stays
+      opt-in advisory).
+
 - **App-side #5 (native integrations, packaging & CI) + #3/#6 doc refresh:**
   - **macOS `Punakyna.service` (`adapters/macos/Punakyna.service/`, `tests/test_macos_spellserver.py`):**
     Added `@objc(PunakynaSpellDelegate)` + `NSSpellServerDelegate` conformance,
