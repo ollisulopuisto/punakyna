@@ -1,5 +1,9 @@
 # Agent instructions
 
+- 2026-12-31 (Bolt, `bolt/perf-text-stats`): `text_stats()` (`punakyna/stats.py`) scans each
+  sentence with one `findall` instead of one `Match` per word (README −30 %, TODO −31 % CPU time).
+  Parity and batch guard: `tests/test_stats_perf.py`. Next: other bottlenecks outside open PRs.
+
 - 2026-12-30 (PR #80 review fixes, red-first on top of `2d3815b`):
   - **`TYPO_UNIT_POWER` vs `TYPO_UNIT_SPACE` (`punakyna/rules.py`):** `m2|m3` removed from `_RE_UNIT_SP`; tight `50m2` yields exactly one suggestion and accept-all converges in one pass (`50 m²`).
   - **`_check_fulltext_typo` linear (`punakyna/rules.py`):** per-match `_RE_BLANK_BEFORE.search(text[:m.start()])` (O(n²), 616.6 ms / 8000 matches) replaced by the bounded `_blank_before()` backward scan (13.4 ms / 8000).

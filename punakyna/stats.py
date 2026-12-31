@@ -8,7 +8,6 @@ _WORD_RE = re.compile(
 )
 _SENT_SPLIT_RE = re.compile(r'([.!?…]+)(?:\s+|$)|\n[ \t\r]*\n+')
 _PARA_SPLIT_RE = re.compile(r'\n\s*\n')
-_WS_RE = re.compile(r'\s+')
 _BLANK_LINE_RE = re.compile(r'\n[ \t\r]*\n')
 _SEV_ORDER = ('error', 'warning', 'style', 'info')
 
@@ -89,7 +88,8 @@ def text_stats(text, suggestions=()):
     rinnalla raportoidaan myös yli 12-merkkisten sanojen osuus.
     """
     stripped = text.strip()
-    chars_no_spaces = len(_WS_RE.sub('', text)) if text else 0
+    # str.split() jakaa samoista merkeistä kuin \s, mutta ilman regex-korvausta.
+    chars_no_spaces = sum(map(len, text.split()))
     if not stripped:
         return {
             'chars': len(text),
@@ -114,45 +114,23 @@ def text_stats(text, suggestions=()):
             'counts_by_rule': {},
         }
 
-    bounds = _sentence_bounds(stripped)
-    n_bounds = len(bounds)
-    bi = 0
-    n_words = 0
-    total_wlen = 0
-    long_gt6 = 0
-    long_gt12 = 0
-    unique_set = set()
-    cur_sent_words = 0
+    all_words = []
     n_sents = 0
     max_wps = 0
     long_sent_gt15 = 0
     long_sent_gt22 = 0
 
-    for m in _WORD_RE.finditer(stripped):
-        pos = m.start()
-        while bi < n_bounds and pos >= bounds[bi]:
-            if cur_sent_words:
-                n_sents += 1
-                if cur_sent_words > max_wps:
-                    max_wps = cur_sent_words
-                if cur_sent_words > 15:
-                    long_sent_gt15 += 1
-                    if cur_sent_words > 22:
-                        long_sent_gt22 += 1
-                cur_sent_words = 0
-            bi += 1
-        w = m.group(0)
-        wl = len(w)
-        n_words += 1
-        total_wlen += wl
-        if wl > 6:
-            long_gt6 += 1
-            if wl > 12:
-                long_gt12 += 1
-        unique_set.add(w.lower())
-        cur_sent_words += 1
-
-    if cur_sent_words:
+    # Virkeraja on aina tyhjätilan jälkeen tai tekstin lopussa, joten sana ei voi
+    # ylittää sitä: virkkeen sanat voi hakea yhdellä findall-kutsulla ilman
+    # sanakohtaisia Match-olioita.
+    prev = 0
+    for bound in (*_sentence_bounds(stripped), len(stripped)):
+        words = _WORD_RE.findall(stripped, prev, bound)
+        prev = bound
+        if not words:
+            continue
+        cur_sent_words = len(words)
+        all_words += words
         n_sents += 1
         if cur_sent_words > max_wps:
             max_wps = cur_sent_words
@@ -160,6 +138,13 @@ def text_stats(text, suggestions=()):
             long_sent_gt15 += 1
             if cur_sent_words > 22:
                 long_sent_gt22 += 1
+
+    n_words = len(all_words)
+    word_lens = list(map(len, all_words))
+    total_wlen = sum(word_lens)
+    long_gt6 = sum([wl > 6 for wl in word_lens])
+    long_gt12 = sum([wl > 12 for wl in word_lens])
+    unique_set = set(map(str.lower, all_words))
 
     paras = [p for p in _PARA_SPLIT_RE.split(stripped) if p.strip()]
     n_paras = len(paras)
