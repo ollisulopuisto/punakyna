@@ -83,6 +83,17 @@ _SUORITTAA_VERB = {
     'palautus': 'palauttaa', 'palautuksen': 'palauttaa', 'muutos': 'muuttaa', 'muutoksen': 'muuttaa',
     'kartoitus': 'kartoittaa', 'kartoituksen': 'kartoittaa', 'selvitys': 'selvittää', 'selvityksen': 'selvittää',
     'huolto': 'huoltaa', 'huollon': 'huoltaa', 'päätös': 'päättää', 'päätöksen': 'päättää',
+    'tarkastelu': 'tarkastella', 'tarkastelun': 'tarkastella',
+    'käsittely': 'käsitellä', 'käsittelyn': 'käsitellä',
+    'siivous': 'siivota', 'siivouksen': 'siivota',
+    'toteutus': 'toteuttaa', 'toteutuksen': 'toteuttaa',
+    'tiedotus': 'tiedottaa', 'tiedotuksen': 'tiedottaa',
+    'lajittelu': 'lajitella', 'lajittelun': 'lajitella',
+    'kilpailutus': 'kilpailuttaa', 'kilpailutuksen': 'kilpailuttaa',
+    'rekisteröinti': 'rekisteröidä', 'rekisteröinnin': 'rekisteröidä',
+    'peruutus': 'perua', 'peruutuksen': 'perua',
+    'testaus': 'testata', 'testauksen': 'testata',
+    'valmistelu': 'valmistella', 'valmistelun': 'valmistella',
 }
 _LIGHT_VERB_NOUN = {
     ('tehdä', 'päätös'): 'päättää', ('tehdä', 'päätöksen'): 'päättää',
@@ -102,6 +113,17 @@ _LIGHT_VERB_NOUN = {
     ('toteuttaa', 'uudistus'): 'uudistaa', ('toteuttaa', 'uudistuksen'): 'uudistaa',
     ('toteuttaa', 'kysely'): 'kysyä', ('toteuttaa', 'kyselyn'): 'kysyä',
     ('toteuttaa', 'selvitys'): 'selvittää', ('toteuttaa', 'selvityksen'): 'selvittää',
+    ('tehdä', 'ilmoitus'): 'ilmoittaa', ('tehdä', 'ilmoituksen'): 'ilmoittaa',
+    ('tehdä', 'varaus'): 'varata', ('tehdä', 'varauksen'): 'varata',
+    ('tehdä', 'tilaus'): 'tilata', ('tehdä', 'tilauksen'): 'tilata',
+    ('tehdä', 'valitus'): 'valittaa', ('tehdä', 'valituksen'): 'valittaa',
+    ('tehdä', 'vertailu'): 'vertailla', ('tehdä', 'vertailun'): 'vertailla',
+    ('antaa', 'ohje'): 'ohjeistaa', ('antaa', 'ohjeen'): 'ohjeistaa',
+    ('antaa', 'varoitus'): 'varoittaa', ('antaa', 'varoituksen'): 'varoittaa',
+    ('antaa', 'kehotus'): 'kehottaa', ('antaa', 'kehotuksen'): 'kehottaa',
+    ('antaa', 'selitys'): 'selittää', ('antaa', 'selityksen'): 'selittää',
+    ('asettaa', 'rajoitus'): 'rajoittaa', ('asettaa', 'rajoituksen'): 'rajoittaa',
+    ('asettaa', 'kielto'): 'kieltää', ('asettaa', 'kiellon'): 'kieltää',
 }
 _LIGHT_VERB_NOUNS = frozenset(noun for _, noun in _LIGHT_VERB_NOUN)
 _OFFICIALESE_POSTP = {

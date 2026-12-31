@@ -1,5 +1,16 @@
 # TODO
 
+## 2026-12-31 (PR #91, Wave 13): `TYPO_SANAPARI` (+53), `PERFECT_PASSIVE_PARTICIPLE` (+14), `STYLE_OFFICIALESE` (+22) & `"siinä missä"`
+
+- Tehty haaraan `feat/content-wave13-rules` (pinottu PR #90:n päälle):
+  - **`TYPO_SANAPARI` (`punakyna/rules.py`, `tests/test_content_wave13.py`):** `_SANAPARI_APART` 100 → **153** (+14 Kotus 2024 -varmistettua sanaparia ilman `~`-variantteja ja +39 kielten nimeä, esim. `suomenkieli`, `englanninkieli`).
+  - **`PERFECT_PASSIVE_PARTICIPLE` (`punakyna/rules.py`, `tests/test_content_wave13.py`):** `_INTRANSITIVE_NUT` 90 → **104** (+14 Voikko-varmistettua intransitiiviverbiä).
+  - **`PUNCT_COMMA_RELATIVE` (`punakyna/rules.py`):** korjattu `"siinä missä"` -väärä hälytys.
+  - **`STYLE_OFFICIALESE` (`punakyna/style.py`, `tests/test_style_wave13.py`):** +22 uutta paria (44 muotoa: +11 `suorittaa` + verbinimi, +11 kevytverbi `tehdä`/`antaa`/`asettaa`); `antaa todistus` → `todistaa` ohitettu ja suojattu merkityseron vuoksi.
+  - **Testi (`tests/test_kotus_cli_and_nosuggest.py`):** vaihdettu synteettisen Kotus-testin esimerkki `englanninkieli` (nyt oletuksena kiinni `TYPO_SANAPARI`:lla) muotoon `albaniankieli`.
+  - **Wikipedia-sweep (12 artikkelia / 50 068 sanaa):** `TYPO_SANAPARI` 0 osumaa, `PERFECT_PASSIVE_PARTICIPLE` 0 osumaa, `PUNCT_COMMA_RELATIVE` 7/7 tosia osumia (0 väärää hälytystä).
+- Seuraavaksi: jäljellä 45 harvinaisempaa Kotus 2024 -kieliyhdistelmää, `STYLE_PLEONASM`-laajennukset, tai laajempi held-out-arviointiaineisto (`ROADMAP.md` 1).
+
 ## 2026-12-31 (PR #90): `--kotus`/`--no-suggest`, kielteiset alistuskonjunktiot & `PunakynaSpellServer.swift`
 
 - Tehty haaraan `feat/kotus-cli-nosuggest-and-syntax` (pinottu PR #89:n päälle):

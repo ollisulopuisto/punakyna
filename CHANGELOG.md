@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **PR #91 (Wave 13): Kotus-verified `TYPO_SANAPARI` (+53), `PERFECT_PASSIVE_PARTICIPLE` (+14), `STYLE_OFFICIALESE` (+22 pairs), and `"siinä missä"` comma guard:**
+  - **`TYPO_SANAPARI` (`punakyna/rules.py`, `tests/test_content_wave13.py`):**
+    Expanded `_SANAPARI_APART` from 100 → **153** (+53 Kotus 2024 + Voikko verified
+    pairs, skipping `~` variants): +14 fixed expressions (`itsekukin`, `kiikunkaakun`,
+    `kipinkapin`, `mullinmallin`, `nippanappa`, `tillintallin`, `paikkapaikoin`,
+    `vuoronperään`, `yksintein`, `autuaaksitekevä`, `ihmeitätekevä`,
+    `merkillepantava`, `sanoinkuvaamaton`, `dragshow`) and +39 language names
+    (`suomenkieli`, `ruotsinkieli`, `englanninkieli`, ..., `iirinkieli`; derived
+    adjectives like `suomenkielinen` and true compounds like `äidinkieli` remain
+    unguarded/clean).
+  - **`PERFECT_PASSIVE_PARTICIPLE` (`punakyna/rules.py`, `tests/test_content_wave13.py`):**
+    Expanded `_INTRANSITIVE_NUT` from 90 → **104** (+14 Voikko-verified strictly
+    intransitive verbs: `vilustua`, `uupua`, `hengästyä`, `ikääntyä`, `sokeutua`,
+    `kuuroutua`, `halvaantua`, `lamaantua`, `kuihtua`, `lakastua`, `kovettua`,
+    `taantua`, `kehittyä`, `vakiintua`).
+  - **`PUNCT_COMMA_RELATIVE` (`punakyna/rules.py`, `tests/test_content_wave13.py`):**
+    Fixed `"siinä missä"` false positive in `_r_comma_relative()`.
+  - **`STYLE_OFFICIALESE` (`punakyna/style.py`, `tests/test_style_wave13.py`):**
+    Expanded opt-in officialese rules by +22 pairs (44 entries, all targets
+    Voikko-verified `teonsana` baseforms): +11 `_SUORITTAA_VERB` pairs and +11
+    `_LIGHT_VERB_NOUN` pairs (`tehdä`/`antaa`/`asettaa`). Skipped and guarded
+    `antaa todistus` → `todistaa` due to semantic mismatch.
+  - **Registry & coverage map (`punakyna/registry.py`, `docs/coverage-map.md`):**
+    Linked `test_content_wave13.py` to the 3 updated rule specs and regenerated
+    the coverage map (81 rules: 77 verified, 0 chapter, 4 engine).
+  - **Test update (`tests/test_kotus_cli_and_nosuggest.py`):** Switched synthetic
+    Kotus fixture from `englanninkieli` (now caught directly by default-on
+    `TYPO_SANAPARI`) to `albaniankieli`.
+  - **Verification:** `fi.wikipedia` sweep (12 articles / 50,068 words):
+    `TYPO_SANAPARI` 0 hits (0 FP), `PERFECT_PASSIVE_PARTICIPLE` 0 hits (0 FP),
+    `PUNCT_COMMA_RELATIVE` 7/7 true positives (0 FP, `"siinä missä"` eliminated).
+    `eval/evaluate.py` 0 / 41 false alarms.
+
 - **PR #90: `--kotus`/`--no-suggest` CLI & API wiring, Roadmap #4 negated subordinate commas, and `PunakynaSpellServer.swift` loopback client:**
   - **CLI/API/client wiring (`punakyna/cli.py`, `punakyna/api.py`, `punakyna/client.py`, `docs/cli-and-api.md`, `tests/test_kotus_cli_and_nosuggest.py`):**
     Added opt-in `--kotus`, `--kotus-splits`, `--kotus-dir DIR` (loads once per

@@ -130,6 +130,11 @@ _INTRANSITIVE_NUT = {
     'laihtua': ('laihtunut', 'laihtuneet'), 'ilahtua': ('ilahtunut', 'ilahtuneet'), 'ihastua': ('ihastunut', 'ihastuneet'),
     'hermostua': ('hermostunut', 'hermostuneet'), 'punastua': ('punastunut', 'punastuneet'), 'pilaantua': ('pilaantunut', 'pilaantuneet'),
     'mädäntyä': ('mädäntynyt', 'mädäntyneet'), 'tuhoutua': ('tuhoutunut', 'tuhoutuneet'), 'kotiutua': ('kotiutunut', 'kotiutuneet'),
+    'vilustua': ('vilustunut', 'vilustuneet'), 'uupua': ('uupunut', 'uupuneet'), 'hengästyä': ('hengästynyt', 'hengästyneet'),
+    'ikääntyä': ('ikääntynyt', 'ikääntyneet'), 'sokeutua': ('sokeutunut', 'sokeutuneet'), 'kuuroutua': ('kuuroutunut', 'kuuroutuneet'),
+    'halvaantua': ('halvaantunut', 'halvaantuneet'), 'lamaantua': ('lamaantunut', 'lamaantuneet'), 'kuihtua': ('kuihtunut', 'kuihtuneet'),
+    'lakastua': ('lakastunut', 'lakastuneet'), 'kovettua': ('kovettunut', 'kovettuneet'), 'taantua': ('taantunut', 'taantuneet'),
+    'kehittyä': ('kehittynyt', 'kehittyneet'), 'vakiintua': ('vakiintunut', 'vakiintuneet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
@@ -198,6 +203,26 @@ _SANAPARI_APART = {
     'pitkänmatkaa': 'pitkän matkaa', 'vähänmatkaa': 'vähän matkaa', 'muutamanaikaa': 'muutaman aikaa',
     'ensikesänä': 'ensi kesänä', 'ensitalvena': 'ensi talvena', 'ensisyksynä': 'ensi syksynä',
     'ensikeväänä': 'ensi keväänä', 'ensikuussa': 'ensi kuussa',
+    # Kotus 2024 (CC BY 4.0) -varmistetut sanaparit (ei ~-variantteja):
+    'itsekukin': 'itse kukin', 'kiikunkaakun': 'kiikun kaakun', 'kipinkapin': 'kipin kapin',
+    'mullinmallin': 'mullin mallin', 'nippanappa': 'nippa nappa', 'tillintallin': 'tillin tallin',
+    'paikkapaikoin': 'paikka paikoin', 'vuoronperään': 'vuoron perään', 'yksintein': 'yksin tein',
+    'autuaaksitekevä': 'autuaaksi tekevä', 'ihmeitätekevä': 'ihmeitä tekevä',
+    'merkillepantava': 'merkille pantava', 'sanoinkuvaamaton': 'sanoin kuvaamaton', 'dragshow': 'drag show',
+    # Kotus 2024 -varmistetut kielten nimet:
+    'suomenkieli': 'suomen kieli', 'ruotsinkieli': 'ruotsin kieli', 'englanninkieli': 'englannin kieli',
+    'saksankieli': 'saksan kieli', 'ranskankieli': 'ranskan kieli', 'espanjankieli': 'espanjan kieli',
+    'italiankieli': 'italian kieli', 'venäjänkieli': 'venäjän kieli', 'japaninkieli': 'japanin kieli',
+    'kiinankieli': 'kiinan kieli', 'koreankieli': 'korean kieli', 'arabiankieli': 'arabian kieli',
+    'hepreankieli': 'heprean kieli', 'hindinkieli': 'hindin kieli', 'hollanninkieli': 'hollannin kieli',
+    'norjankieli': 'norjan kieli', 'tanskankieli': 'tanskan kieli', 'islanninkieli': 'islannin kieli',
+    'puolankieli': 'puolan kieli', 'tšekinkieli': 'tšekin kieli', 'unkarinkieli': 'unkarin kieli',
+    'kreikankieli': 'kreikan kieli', 'latinankieli': 'latinan kieli', 'turkinkieli': 'turkin kieli',
+    'eestinkieli': 'eestin kieli', 'vironkieli': 'viron kieli', 'portugalinkieli': 'portugalin kieli',
+    'saamenkieli': 'saamen kieli', 'ukrainankieli': 'ukrainan kieli', 'bulgariankieli': 'bulgarian kieli',
+    'kroatiankieli': 'kroatian kieli', 'serbiankieli': 'serbian kieli', 'romaniankieli': 'romanian kieli',
+    'persiankieli': 'persian kieli', 'thainkieli': 'thain kieli', 'vietnaminkieli': 'vietnamin kieli',
+    'latviankieli': 'latvian kieli', 'liettuankieli': 'liettuan kieli', 'iirinkieli': 'iirin kieli',
 }
 _SANAPARI_APART_FULL = {
     **_SANAPARI_APART,
@@ -1187,6 +1212,8 @@ def _r_comma_relative(c):
     for i in range(1, len(c.words)):
         low = c.low[i]
         if low not in _REL_ALL or c.words[i].text[:1].isupper() or not c.empty[i - 1] or c.low[i - 1] in _REL_SKIP:
+            continue
+        if low == 'missä' and c.low[i - 1] == 'siinä':
             continue
         if i + 1 < len(c.words):
             if c.low[i + 1] in _GEN_SKIP or (low == 'mitä' and any(a.get('COMPARISON') == 'superlative' for a in c.an(i + 1))):
