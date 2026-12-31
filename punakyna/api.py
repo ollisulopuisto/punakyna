@@ -69,10 +69,12 @@ DEFAULT_MAX_WORKERS = 4  # samanaikaiset tarkistukset; ylimääräiset jonottava
 MAX_CONNECTIONS = 32     # aktiiviset yhteydet; ylimeneville 503 + sulku
 
 HUOM_TURVAMALLI = (
-    'Tunnustiedosto on ensimmäinen paikallinen bearer-todennus, EI '
-    'sovelluskohtaista valtuutusta: kuka tahansa paikallinen prosessi, joka '
-    'lukee tiedoston, pääsee rajapintaan. Sovitusten erillinen '
-    'rekisteröinti/peruutus (enrollment) on tekemättä - ks. ROADMAP.')
+    'Sovelluskohtainen rekisteröinti ja peruutus on käytössä CLI:ssä '
+    '(--enroll-app / --revoke-app / --list-apps) sekä asiakkaassa '
+    '(client.check(app=...)). Oletuksena vanha jaettu perus-tunnus '
+    '(~/.config/punakyna/token) pysyy hyväksyttynä taaksepäin '
+    'yhteensopivuuden vuoksi; --no-default-token poistaa sen käytöstä '
+    'ja sallii vain rekisteröidyt sovellustunnukset.')
 
 LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '::1')
 
@@ -391,17 +393,19 @@ def preflight_engine():
 
 
 def serve(port=8377, host='127.0.0.1', token_path=TOKEN_PATH, style_profile=None,
-          token=None, exit_with_parent=False):
+          token=None, exit_with_parent=False, allow_default_token=True):
     """Käynnistä paikallinen rajapinta.
 
     token: sovelluksen sisäinen kertatunnus (--token-stdin). Silloin vain se
     kelpaa, tunnustiedostoa ei luoda ja ensimmäinen stdout-rivi on JSON
     {"punakyna": "ready", "port": N}, jotta käynnistävä sovellus tietää
     portin (myös --port 0 eli vapaa portti).
+    allow_default_token: False (--no-default-token) hylkää jaetun perus-tunnuksen
+    ja hyväksyy vain rekisteröidyt sovelluskohtaiset tunnukset.
     exit_with_parent: sammu, kun stdin sulkeutuu.
     """
     check_kwargs = {'style_profile': style_profile} if style_profile else {}
-    if token is None:
+    if token is None and allow_default_token:
         load_or_create_token(token_path)  # varmista perus-tunnuksen olemassaolo
     preflight_engine()
     if token is not None:
@@ -410,9 +414,13 @@ def serve(port=8377, host='127.0.0.1', token_path=TOKEN_PATH, style_profile=None
     else:
         srv = make_server(port=port, host=host,
                           tokens_provider=lambda: load_all_tokens(
-                              fallback_path=token_path), **check_kwargs)
+                              fallback_path=token_path,
+                              include_default=allow_default_token), **check_kwargs)
         print(f'Punakynä kuuntelee osoitteessa http://{srv.server_address[0]}:{srv.server_address[1]} (vain loopback)')
-        print(f'Tunnus: {Path(token_path)} (oikeudet 0600) - sovitukset lukevat sen sieltä.')
+        if allow_default_token:
+            print(f'Tunnus: {Path(token_path)} (oikeudet 0600) - sovitukset lukevat sen sieltä.')
+        else:
+            print('Jaettu perus-tunnus pois käytöstä (--no-default-token): vain rekisteröidyt sovellustunnukset kelpaavat.')
     if exit_with_parent:
         def watch_parent():
             import sys

@@ -162,9 +162,17 @@ def test_check_text_parity_vs_baseline_commit():
     baseline, mod_name = loaded
     try:
         for name, text in _parity_corpus():
-            got = [_tuple_key(s) for s in pipeline.check_text(text)]
-            exp = [_tuple_key(s) for s in baseline.check_text(text)]
-            assert got == exp, f'Parity mismatch vs {BASELINE_COMMIT} on {name}'
+            got_raw = pipeline.check_text(text)
+            exp_raw = baseline.check_text(text)
+            assert len(got_raw) == len(exp_raw), f'Count mismatch vs {BASELINE_COMMIT} on {name}'
+            for g, e in zip(got_raw, exp_raw):
+                # Core diagnostic fields must always match 100%.
+                assert _tuple_key(g)[:6] == _tuple_key(e)[:6], f'Parity mismatch vs {BASELINE_COMMIT} on {name}: {g!r} vs {e!r}'
+                if g.rule in ('SPELL', 'SPELL_UNKNOWN') and pipeline._skip_suggest(text[g.start:g.end]):
+                    # Intentional Roadmap #7 skip: no suggestions on code-like / dotted / edge-hyphen tokens.
+                    assert g.replacements == [], (name, text[g.start:g.end], g.replacements)
+                else:
+                    assert tuple(g.replacements) == tuple(e.replacements), (name, text[g.start:g.end], g, e)
     finally:
         sys.modules.pop(mod_name, None)
 

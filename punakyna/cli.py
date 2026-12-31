@@ -152,6 +152,8 @@ def build_parser():
                    help='peruu sovelluksen tunnuksen (voimaan heti, palvelinta ei käynnistetä uudelleen)')
     p.add_argument('--list-apps', action='store_true',
                    help='listaa rekisteröidyt sovellukset')
+    p.add_argument('--no-default-token', action='store_true',
+                   help='poista vanha jaettu perus-tunnus käytöstä (vain rekisteröidyt sovellustunnukset)')
     p.add_argument('--no-spelling', action='store_true', help='vain saannot')
     p.add_argument('--prefer-active', action='store_true', help='valinnainen tyylivinkki: tuo tekijä näkyviin')
     p.add_argument('--officialese', action='store_true', help='valinnainen tyylivinkki: huomauta raskaista virkakielen rakenteista')
@@ -236,24 +238,28 @@ def main(argv=None):
                 print(f'{r.id} [{r.severity}/{state}] {r.summary or r.category}')
         return 0
     if args.enroll_app or args.revoke_app or args.list_apps:
-        from .tokenfile import (load_or_create_app_token, load_all_tokens,
-                                revoke_app_token)
-        if args.enroll_app:
-            load_or_create_app_token(args.enroll_app)
-            from .tokenfile import TOKENS_DIR
-            print(f'Sovellus "{args.enroll_app}" rekisteröity: '
-                  f'{TOKENS_DIR / args.enroll_app} (0600). Sovitin lukee '
-                  f'tunnuksen tiedostosta. Voimaan heti.')
+        from .tokenfile import (TokenError, load_all_tokens,
+                                load_or_create_app_token, revoke_app_token)
+        try:
+            if args.enroll_app:
+                load_or_create_app_token(args.enroll_app)
+                from .tokenfile import TOKENS_DIR
+                print(f'Sovellus "{args.enroll_app}" rekisteröity: '
+                      f'{TOKENS_DIR / args.enroll_app} (0600). Sovitin lukee '
+                      f'tunnuksen tiedostosta. Voimaan heti.')
+                return 0
+            if args.revoke_app:
+                ok = revoke_app_token(args.revoke_app)
+                print((f'Sovelluksen "{args.revoke_app}" tunnus peruttu - voimaan '
+                       f'heti ilman uudelleenkäynnistystä.' if ok else
+                       f'Sovellusta "{args.revoke_app}" ei ollut rekisteröitynä.'))
+                return 0 if ok else 1
+            apps = load_all_tokens(include_default=not args.no_default_token)
+            print('Rekisteröidyt sovellukset: ' + (', '.join(sorted(apps)) or '(ei mitään)'))
             return 0
-        if args.revoke_app:
-            ok = revoke_app_token(args.revoke_app)
-            print((f'Sovelluksen "{args.revoke_app}" tunnus peruttu - voimaan '
-                   f'heti ilman uudelleenkäynnistystä.' if ok else
-                   f'Sovellusta "{args.revoke_app}" ei ollut rekisteröitynä.'))
-            return 0 if ok else 1
-        apps = load_all_tokens()
-        print('Rekisteröidyt sovellukset: ' + (', '.join(sorted(apps)) or '(ei mitään)'))
-        return 0
+        except TokenError as e:
+            print(f'Virhe: {e}', file=sys.stderr)
+            return 2
     if args.serve:
         from .api import serve
         token = None
@@ -262,7 +268,8 @@ def main(argv=None):
             if not token:
                 p.error('--token-stdin: stdin ei antanut tunnusta')
         serve(port=args.port, style_profile=style, token=token,
-              exit_with_parent=args.exit_with_parent)
+              exit_with_parent=args.exit_with_parent,
+              allow_default_token=not args.no_default_token)
         return 0
     if args.files:
         targets = []

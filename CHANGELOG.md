@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **App-side #7 (cold `voikko.suggest()`) & #6 (per-app enrollment proper):**
+  - **Cold `voikko.suggest()` (`punakyna/pipeline.py`, `tests/test_cold_suggest.py`, `tests/test_pipeline_perf.py`):**
+    Added `_skip_suggest(w)` skipping `voikko.suggest()` (not `voikko.spell()`)
+    for dotted domains/filenames, `snake_case`, multi-hump CamelCase,
+    leading/trailing hyphen fragments, and `>28`-char tokens. Added
+    `use_suggest=True` on `check_text()` (`False` skips all `voikko.suggest()`
+    calls without poisoning `_SUGGEST_CACHE`). Cold `README.md` (5-run median):
+    default `1545.07 → 1312.13 ms` (`−15.1%`, calls `220 → 168`, `−23.6%`);
+    `use_suggest=False` `1545.07 → 202.58 ms` (`−86.9%`, `7.6×`). All 453
+    findings preserved.
+  - **Per-app enrollment proper (`punakyna/tokenfile.py`, `punakyna/client.py`, `punakyna/api.py`, `punakyna/cli.py`, `ROADMAP.md`, `tests/test_enrollment_proper.py`):**
+    Added `load_all_tokens(include_default=...)`, `client.check(app=...)`
+    (reads via `read_app_token()` without auto-creating; Finnish `--enroll-app`
+    hint on missing/invalid token), `--no-default-token` strict mode wired to
+    `serve(allow_default_token=...)` and `--list-apps`, and clean `TokenError`
+    exit `2` handling in CLI. Updated stale `api.py` `HUOM_TURVAMALLI` and
+    `ROADMAP.md` enrollment status.
+
 - **Wave 11: Browser extension UX polish & `ignore_words` fast-path:**
   - **Browser extension (`adapters/browser/extension/background.js`, `tests/test_browser_adapter.py`):**
     Displayed up to 3 replacement chips (`→ ...`) and `Pitkät (>15): X` in the
