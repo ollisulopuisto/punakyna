@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import re
 import sys
 import tempfile
 
@@ -166,6 +167,12 @@ def test_check_text_parity_vs_baseline_commit():
             exp_raw = baseline.check_text(text)
             assert len(got_raw) == len(exp_raw), f'Count mismatch vs {BASELINE_COMMIT} on {name}'
             for g, e in zip(got_raw, exp_raw):
+                if e.rule == 'SPELL_UNKNOWN' and g.rule == 'SPELL':
+                    # Intentional since 0.1.33: capitalised words with a tripled letter are typos.
+                    assert re.search(r'(.)\1\1', text[g.start:g.end].lower()), (name, g, e)
+                    assert (g.severity, g.start, g.end) == ('error', e.start, e.end), (name, g, e)
+                    assert tuple(g.replacements) == tuple(e.replacements), (name, g, e)
+                    continue
                 # Core diagnostic fields must always match 100%.
                 assert _tuple_key(g)[:6] == _tuple_key(e)[:6], f'Parity mismatch vs {BASELINE_COMMIT} on {name}: {g!r} vs {e!r}'
                 if g.rule in ('SPELL', 'SPELL_UNKNOWN') and pipeline._skip_suggest(text[g.start:g.end]):
