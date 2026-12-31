@@ -1,15 +1,17 @@
 """Tarkkuusmittaus: aja putki fi.wikipedia-artikkeleihin ja raportoi osumat.
 
-Käyttö: uv run python scripts/wiki_sweep.py [--rules TYPO_RANGE_HYPHEN,...] [--limit 40]
+Käyttö: uv run python scripts/wiki_sweep.py [--rules TYPO_RANGE_HYPHEN,...] [--limit 40] [--profile virkakieli] [--samples 12] [--json]
 Artikkelit on kiinteä lista (toistettavuus); kattavuus ~lajiteltuja aiheita.
 Mikään osuma ei ole automaattisesti virhe - raportoi kontekstit silmäilyä varten.
 """
+import argparse
 import json
-import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+PROFILES = ('standard', 'writing', 'virkakieli', 'selkokieli')
 
 ARTICLES = [
     'Suomi', 'Helsinki', 'Jääkiekko', 'Formula 1', 'Boeing 737',
@@ -45,31 +47,87 @@ def fetch_all(titles):
     return out
 
 
-def main():
-    rules = None
-    limit = len(ARTICLES)
-    args = sys.argv[1:]
-    if '--rules' in args:
-        rules = set(args[args.index('--rules') + 1].split(','))
-    if '--limit' in args:
-        limit = int(args[args.index('--limit') + 1])
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Aja punakynä-putki fi.wikipedia-artikkeleihin ja raportoi osumat.',
+    )
+    parser.add_argument(
+        '--rules',
+        default=None,
+        help='Pilkuilla erotettu lista säännöistä, esim. TYPO_RANGE_HYPHEN,TYPO_UNIT_SPACE',
+    )
+    parser.add_argument(
+        '--limit',
+        type=int,
+        default=len(ARTICLES),
+        help=f'Haettavien artikkelien enimmäismäärä (oletus: {len(ARTICLES)})',
+    )
+    parser.add_argument(
+        '--profile',
+        choices=PROFILES,
+        default='standard',
+        help='Tyyliprofiili (oletus: standard)',
+    )
+    parser.add_argument(
+        '--samples',
+        type=int,
+        default=12,
+        help='Näytekontekstien enimmäismäärä per sääntö (oletus: 12)',
+    )
+    parser.add_argument(
+        '--json',
+        action='store_true',
+        help='Tulosta rakenteellinen JSON-raportti ilman muuta tulostusta',
+    )
+    args = parser.parse_args(argv)
+    if args.limit < 0:
+        parser.error('--limit täytyy olla >= 0')
+    if args.samples < 0:
+        parser.error('--samples täytyy olla >= 0')
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    rules = (
+        {r.strip() for r in args.rules.split(',') if r.strip()}
+        if args.rules is not None
+        else None
+    )
     from punakyna.pipeline import check_text
     counts = {}
     samples = {}
     words = 0
-    texts = fetch_all(ARTICLES[:limit])
+    texts = fetch_all(ARTICLES[:args.limit])
     for title, text in texts.items():
         words += len(text.split())
-        for s in check_text(text, use_spelling=False):
-            if rules and s.rule not in rules:
+        for s in check_text(text, use_spelling=False, style_profile=args.profile):
+            if rules is not None and s.rule not in rules:
                 continue
             counts[s.rule] = counts.get(s.rule, 0) + 1
-            samples.setdefault(s.rule, []).append(
-                (title, text[max(0, s.start - 40):s.end + 40].replace('\n', ' ')))
-    print('artikkeleita:', min(limit, len(ARTICLES)), 'sanoja:', words)
-    for rule, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+            rule_samples = samples.setdefault(s.rule, [])
+            if len(rule_samples) < args.samples:
+                ctx = text[max(0, s.start - 40):s.end + 40].replace('\n', ' ')
+                rule_samples.append((title, ctx))
+    sorted_counts = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    if args.json:
+        payload = {
+            'articles': len(texts),
+            'words': words,
+            'profile': args.profile,
+            'rules_filter': sorted(rules) if rules is not None else None,
+            'counts': dict(sorted_counts),
+            'samples': {
+                rule: [{'title': title, 'context': ctx} for title, ctx in samples.get(rule, ())]
+                for rule, _ in sorted_counts
+            },
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    print('artikkeleita:', len(texts), 'sanoja:', words)
+    for rule, n in sorted_counts:
         print(f'{rule}: {n}')
-        for title, ctx in samples[rule][:12]:
+        for title, ctx in samples[rule][:args.samples]:
             print(f'  [{title}] ...{ctx}...')
 
 
