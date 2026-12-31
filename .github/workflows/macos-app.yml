@@ -23,6 +23,9 @@ concurrency:
   group: macos-app-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   app:
     runs-on: macos-latest
@@ -58,8 +61,8 @@ jobs:
           rm -f "$CERTIFICATE_PATH"
           security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F "$SIGNING_IDENTITY"
 
-      - name: Build and sign Punakynä.app and its DMG
-        run: python3 packaging/macos/build_app.py --sign "$SIGNING_IDENTITY"
+      - name: Build and sign Punakynä.app
+        run: python3 packaging/macos/build_app.py --sign "$SIGNING_IDENTITY" --no-dmg
 
       - name: The app works on its own
         run: |
@@ -68,7 +71,7 @@ jobs:
           # The tests must not have changed the signed bundle.
           codesign --verify --deep --strict --verbose=2 "$APP"
 
-      - name: Notarize and staple the app, then rebuild the DMG
+      - name: Notarize and staple the app, then build the DMG
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
@@ -86,11 +89,13 @@ jobs:
           python3 packaging/macos/ci/macos_stapler.py validate "$APP"
           rm -f "$ZIP"
           python3 - <<'PY'
+          import os
           import sys
           sys.path.insert(0, 'packaging/macos')
-          import build_app, glob, os
+          import build_app
           app = 'dist/macos/Punakynä.app'
-          version = build_app.tomllib.load(open('pyproject.toml', 'rb'))['project']['version']
+          with open('pyproject.toml', 'rb') as f:
+              version = build_app.tomllib.load(f)['project']['version']
           build_app.make_dmg(app, os.path.abspath(f'dist/macos/Punakyna-{version}-macos-arm64.dmg'))
           PY
 
@@ -108,6 +113,25 @@ jobs:
       - name: Package corresponding sources
         run: |
           set -euo pipefail
+          SRC_DIR="dist/corresponding-sources"
+          mkdir -p "$SRC_DIR/build-recipe"
+          for f in \
+            packaging/macos/build_app.py \
+            packaging/macos/launcher.c \
+            .github/workflows/macos-app.yml \
+            adapters/libreoffice/xproofreader/ci_collect_macos.py \
+            adapters/libreoffice/xproofreader/bundle_native.py; do
+            if [ -f "$f" ]; then
+              cp "$f" "$SRC_DIR/build-recipe/"
+            fi
+          done
+          if [ -f adapters/libreoffice/xproofreader/SOURCES-README.md ]; then
+            cp adapters/libreoffice/xproofreader/SOURCES-README.md "$SRC_DIR/SOURCES-README.md"
+          fi
+          if [ -d adapters/libreoffice/xproofreader/.ci-staging/licenses ]; then
+            rm -rf "$SRC_DIR/licenses"
+            cp -R adapters/libreoffice/xproofreader/.ci-staging/licenses "$SRC_DIR/licenses"
+          fi
           tar -C dist -czf "dist/macos/Punakyna-corresponding-sources.tar.gz" corresponding-sources
           ls -la dist/macos
 

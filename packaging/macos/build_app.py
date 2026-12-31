@@ -84,7 +84,17 @@ def stage_voikko(dest, skip_sources):
     """libvoikko + dependency closure from Homebrew, the dictionary, licences."""
     import ci_collect_macos as collect
     import bundle_native as native
-    libs = collect.stage_dylibs()
+    if skip_sources:
+        libs = collect.stage_dylibs()
+    else:
+        # Release: collect.main() stages dylibs, fetches every bundled
+        # component's source package (dist/corresponding-sources/, attached
+        # to the release for GPL compliance), and writes SOURCES.txt. It also
+        # invokes bundle_native.py into the unused LO bundle/ dir because
+        # ci_collect_macos.py owns the brew-package license mapping; calling it
+        # once here avoids a redundant stage_dylibs() pass and duplication.
+        collect.main()
+        libs = sorted(os.listdir(collect.STAGING_LIBS))
     lib_dir = os.path.join(dest, 'lib')
     os.makedirs(lib_dir, exist_ok=True)
     for name in libs:
@@ -103,10 +113,6 @@ def stage_voikko(dest, skip_sources):
             f.write('Kehitysversio: lähdepaketteja ja lisenssejä ei koottu (--skip-sources).\n'
                     'Julkaisuversio sisältää ne (libvoikko, hfstospell ja riippuvuudet, voikko-fi).\n')
     else:
-        # Release: the full OXT collection run fetches every bundled
-        # component's source package (dist/corresponding-sources/, attached
-        # to the release for GPL compliance) and its licence files.
-        collect.main()
         shutil.copytree(collect.STAGING_LIC, licences, dirs_exist_ok=True)
     return libs
 

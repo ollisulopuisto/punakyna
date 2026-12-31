@@ -7,20 +7,27 @@
    punakyna/neural.py; gate on over-correction rate on clean text; suggestions
    always human-reviewed. Candidates: FinnGEC models (license TBD),
    own fine-tune on licensed data (e.g. CC BY-SA Wikipedia + synthetic errors).
-3. Compound-error (yhdyssanavirhe) resource: investigate licensing of
-   Kotus wordlists / Nykysuomen sanakirja data; Voikko's productive
-   compounding accepts "eriomainen", "suomenkieli".
+3. Compound-error (yhdyssanavirhe) resource: Kotus *Nykysuomen sanalista*
+   is published under **CC BY 4.0** (attribution required; full *Kielitoimiston
+   sanakirja* has no downloadable open XML dump — see `docs/research.md`).
+   Voikko's productive compounding still accepts "eriomainen", "suomenkieli".
 4. Comma rules (että-clauses, main-clause boundary) once a truth set exists.
 5. Integration targets: CLI and embedded HTTP service (`--serve --port 0
-   --token-stdin --exit-with-parent`), plus signed/notarized `Punakynä.app`
-   macOS bundle for Postilaatikko (`.github/workflows/macos-app.yml`);
-   system-wide macOS `NSSpellServer` remains separate.
-6. Ship with voikko-fi 2.6 dictionary build instructions.
+   --token-stdin --exit-with-parent`), plus `Punakynä.app` macOS packaging
+   (`.github/workflows/macos-app.yml`) are implemented (signing/notarization
+   requires CI secrets). `Punakyna.service` (`NSSpellServer`) compiles cleanly
+   under Swift 6.1.2 (`Info.plist` lint OK); delegate HTTP wiring & interactive
+   macOS Spelling-panel verification remain separate.
+6. `voikko-fi 2.6` source build instructions added in
+   `adapters/libreoffice/xproofreader/README.md` (upstream recipe, not
+   re-compiled in CI).
 
 ## v0.4.1 (rajapinnan turvakarkaistu ennen integraatioita)
 
-- [ ] Asiakasautentikointi: nimetty tunnus, turvallinen jakelu, ei
-      autentikoimatonta pääsyä edes loopbackissa
+- [x] Asiakasautentikointi: nimetty per-app-tunnus (`--enroll-app` /
+      `--revoke-app` / `--list-apps`, `client.check(app=...)`),
+      `--no-default-token` tiukka tila, ei autentikoimatonta pääsyä edes
+      loopbackissa
 - [x] Origin/Host-validointi (DNS-rebinding-esto), ei sallittua CORSia,
       selaimen "simple request" -muotojen hylkäys
 - [ ] Pyyntö-/rinnakkaisuus-/aikarajat; testit cross-site- ja
