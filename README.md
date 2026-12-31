@@ -163,6 +163,19 @@ itsekin). Voikon omissa luokissa punakyna käyttää Voikkoa itseään. Puhtaass
 dokumentoitu raja-tapaus: "Hänen sukunimensä on Syksy." tuottaa
 style-tason CAP_COMMON_NOUN-osuman (sama rajoite Voikolla, ks. yllä).
 
+## Arviointi aidoilla virheillä: Wikipedian kielikorjaukset (2026-12-31)
+
+628 lausetta, joiden virheet ihminen on korjannut suomenkielisessä Wikipediassa.
+Ensimmäinen ehdotus on täsmälleen ihmisen korjaus: tarkkuus 51,7 %, saanti 43,4 %,
+F0.5 49,8 % (pelkkä Voikko: 46,0 / 25,8 / 39,8 %). Tarkkuus on alaraja, koska
+muokkaaja on voinut jättää muita virheitä. Aineisto on hopeatasoa eikä sitä
+tallenneta repoon. Rajoitteet ja luokat: `eval/RESULTS.md`.
+
+```sh
+uv run python -m eval.wikiedits                        # kokoaa aineiston (noin 5 min)
+uv run python -m eval.score_wikiedits --split dev      # virittämiseen vain dev
+```
+
 ## Erillinen arviointi: DaLA Finnish (2026-11-03)
 
 Täydet luvut, joukkojen rajaaminen ja tulkinnan rajat: `eval/RESULTS.md`.

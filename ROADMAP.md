@@ -3,6 +3,9 @@
 1. Held-out evaluation: resolve FinnGEC test data license/access (or build an
    independent annotated corpus of native-writer errors), then publish
    precision/recall/F0.5 and over-correction rate per category.
+   **Partly done (2026-12-31):** `eval/wikiedits.py` + `eval/score_wikiedits.py`
+   use real corrections from Finnish Wikipedia edits (silver standard; results in
+   `eval/RESULTS.md`). Still open: FinnGEC access and independent annotation.
 2. Neural backend: evaluate a licensed Finnish GEC model behind
    punakyna/neural.py; gate on over-correction rate on clean text; suggestions
    always human-reviewed. Candidates: FinnGEC models (license TBD),
