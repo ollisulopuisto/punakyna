@@ -4,13 +4,25 @@ name: update-feed
 #   https://github.com/ollisulopuisto/punakyna/releases/download/update-feed/punakyna.update.xml
 # /releases/latest never resolves for draft or pre-releases, so the feed lives on a
 # fixed release tagged `update-feed`. When a release carrying the OXT is published
-# (pre-releases included, drafts never fire this event), the feed is regenerated for
+# (pre-releases included, drafts never fire this event), or when release.yml calls this
+# directly, the feed is regenerated for
 # that tag and uploaded there. Standard public runner, one small release asset, no
 # Actions artifacts or cache.
 
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release whose OXT the feed should offer'
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -23,11 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
       - name: Point the fixed update-feed release at this release's OXT
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           set -eu
           gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx 'punakyna-full-macos.oxt' \
@@ -40,3 +52,16 @@ jobs:
               --notes 'Only holds punakyna.update.xml, read by LibreOffice Check for Updates. Rewritten when a release with the OXT is published.'
           fi
           gh release upload update-feed punakyna.update.xml --clobber
+      - name: What LibreOffice downloads must exist
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -eu
+          [ -f punakyna.update.xml ] || exit 0
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -sfL "$BASE/update-feed/punakyna.update.xml" | cmp -s - punakyna.update.xml; then break; fi
+            [ "$i" = 10 ] && { echo '::error::The public feed does not match'; exit 1; }
+            sleep 15
+          done
+          curl -sfIL -o /dev/null "$BASE/$TAG/punakyna-full-macos.oxt"

@@ -1,16 +1,19 @@
 # TODO
 
+## 2026-12-31 (0.1.33): automaattinen julkaisu, LibreOffice-päivitykset & dev-osan löydöt
+
+- Tehty:
+  - `.github/workflows/release.yml` + `scripts/release.py`: versionvaihdon yhdistäminen testaa, rakentaa (sovellus ja `.oxt`), julkaisee ja päivittää LibreOfficen syötteen. Tagit eivät enää käynnistä toista rakennusta.
+  - `Sielllä`/`Itävalllan` → `SPELL`; pronomini `sillä` ei enää laukaise `PUNCT_COMMA_RINNASTUS`-sääntöä; `esimerkiksi mm` = millimetri; `--ignore-words`-ohje.
+  - Dev-osan korjaus-F0.5 48,6 → 51,3 % (ei erillinen näyte; test-osaa ei ajettu uudelleen).
+- Seuraavaksi: olemassa olevaksi sanaksi osuvat virheet (`form`, test 2/78), VOIKKO_GC:n väärät hälytykset ja F7/alleviivaus Macin LibreOfficessa käsin.
+
 ## 2026-12-31 (PR #93–#95): arviointi aidoilla virheillä & Bolt
 
 - Tehty:
   - **Roadmap #1, osittain (`eval/wikiedits.py`, `eval/score_wikiedits.py`, PR #95):** aineisto ihmisten tekemistä kielikorjauksista suomenkielisessä Wikipediassa. Test-osa (628 lausetta): korjauksen tarkkuus 51,7 %, saanti 43,4 %, F0.5 49,8 % (pelkkä Voikko 39,8 %). Rajoitteet: `eval/RESULTS.md`.
   - **`eval/evaluate.py`:** laskee nyt myös `warning`-osumat; aiemmat "0/41" -luvut koskivat vain error- ja style-tasoa (nyt 3/41, kaikki aineiston omia puutteita).
   - **Bolt (PR #93, #94):** `text_stats()` noin −30 % ja `render_html_report()` noin −12 % CPU-aikaa.
-- Seuraavaksi (dev-osan perusteella):
-  - Isolla alkavat kirjoitusvirheet (`Sielllä`, `Itävalllan`) näkyvät vain info-tasolla: esim. kolmen saman kirjaimen tunnistus.
-  - `PUNCT_COMMA_RINNASTUS` luulee pronominia `sillä` konjunktioksi ("lisäksi sillä oli myös").
-  - `STYLE_PLEONASM`: `esimerkiksi mm` liputetaan myös millimetreinä.
-  - `--ignore-words`: ohjeteksti ei mainitse Kotus-yhdyssanahavaintoja.
 - Sääntöjä saa virittää vain dev-osalla; test-osaa ei käytetä virittämiseen.
 
 ## 2026-12-31 (PR #92, Wave 14 + PR #81–#91 katselmointikorjaukset)

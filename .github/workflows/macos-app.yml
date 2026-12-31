@@ -4,15 +4,21 @@ name: macOS app
 # build provenance attestation (Postilaatikko's updater verifies both the
 # signature and the attestation). Manual or on a version tag only: no build on
 # every push, and the DMG goes to a GitHub Release, not Actions artifacts.
+# release.yml calls this for real releases. Run by hand, it only ever makes a draft.
+
 on:
   workflow_dispatch:
     inputs:
-      draft:
-        description: 'Create the release as a draft'
-        type: boolean
-        default: true
-  push:
-    tags: ['v*']
+      release_tag:
+        description: 'Upload to this existing draft release (empty: make a test draft)'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Upload to this existing draft release (empty: make a test draft)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -147,34 +153,20 @@ jobs:
         with:
           subject-path: ${{ env.DMG }}
 
-      - name: Publish the release
+      - name: Upload to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          VERSION=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          TAG="v$VERSION"
-          if [[ "${GITHUB_REF:-}" == refs/tags/* ]] && [ "${GITHUB_REF#refs/tags/}" != "$TAG" ]; then
-            echo "::error::Tag ${GITHUB_REF#refs/tags/} does not match pyproject.toml version $TAG"
-            exit 1
-          fi
           (cd dist/macos && shasum -a 256 Punakyna-*.dmg Punakyna-corresponding-sources.tar.gz > SHA256.txt)
-          NOTES="Punakynä.app for macOS (Apple Silicon): signed with Developer ID, notarized. Postilaatikko finds it in /Applications. Corresponding sources for the bundled GPL components are attached."
-          if [ "$DRAFT" = true ]; then
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Punakynä $VERSION (macOS)" \
-              --notes "$NOTES" \
-              "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt \
-              || gh release upload "$TAG" "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt --clobber
-          else
-            gh release create "$TAG" --latest --target "$GITHUB_SHA" --title "Punakynä $VERSION (macOS)" \
-              --notes "$NOTES" \
-              "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt \
-              || {
-                gh release upload "$TAG" "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt --clobber
-                gh release edit "$TAG" --draft=false --latest
-              }
+          TAG="$RELEASE_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="punakyna-app-candidate-$GITHUB_RUN_ID"
+            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
+              --title "Punakynä.app test candidate $GITHUB_RUN_ID" --notes 'Signed test build. Not a public release.'
           fi
+          gh release upload "$TAG" "$DMG" dist/macos/Punakyna-corresponding-sources.tar.gz dist/macos/SHA256.txt --clobber
 
       - name: Remove signing keychain
         if: always()

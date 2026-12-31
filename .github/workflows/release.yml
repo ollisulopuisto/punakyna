@@ -1,0 +1,130 @@
+name: release
+
+# Merging a version change to main publishes that version:
+#   draft release -> tests + Punakynä.app + LibreOffice extension -> publish -> update feed
+# Prepare the change with: python3 scripts/release.py prepare X.Y.Z
+# Nothing listens to tags: publishing creates the tag, and a tag trigger would rebuild
+# and overwrite the files that were just checked. The builds pass files through the
+# draft release, so no Actions artifacts or cache are used.
+
+on:
+  push:
+    branches: [main]
+    paths: ['pyproject.toml']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Stop at a complete draft instead of publishing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pipeline
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      go: ${{ steps.plan.outputs.go }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 scripts/release.py check)
+          TAG="v$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          STATE=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$STATE" = false ]; then
+            echo "$TAG is already published; nothing to do."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG exists without a published release"
+            exit 1
+          fi
+          python3 scripts/release.py notes "$VERSION" > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ---
+          - **Mac app:** `Punakyna-*-macos-arm64.dmg` (Apple Silicon, signed and notarized). Postilaatikko finds it in /Applications.
+          - **LibreOffice extension:** `punakyna-full-macos.oxt` (Apple Silicon). LibreOffice finds later versions through Tools > Extensions > Check for Updates.
+          - Corresponding sources for the bundled GPL components are attached.
+          NOTES
+          if [ "$STATE" = none ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Punakynä $VERSION" --notes-file notes.md
+          else
+            gh release edit "$TAG" --target "$GITHUB_SHA" --title "Punakynä $VERSION" --notes-file notes.md
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  app:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/macos-app.yml
+    with:
+      release_tag: ${{ needs.plan.outputs.tag }}
+    secrets: inherit
+
+  oxt:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-full-oxt.yml
+    with:
+      release_tag: ${{ needs.plan.outputs.tag }}
+
+  publish:
+    needs: [plan, tests, app, oxt]
+    if: github.event_name == 'push' || !inputs.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check every file, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" -D files
+          cd files
+          for f in "Punakyna-${TAG#v}-macos-arm64.dmg" Punakyna-corresponding-sources.tar.gz SHA256.txt \
+                   punakyna-full-macos.oxt punakyna-oxt-corresponding-sources.tar.gz SHA256-oxt.txt; do
+            test -s "$f" || { echo "::error::$f is missing from $TAG"; exit 1; }
+          done
+          sha256sum -c SHA256.txt SHA256-oxt.txt
+          unzip -p punakyna-full-macos.oxt description.xml | grep -F "<version value=\"${TAG#v}\"/>"
+          gh release edit "$TAG" --draft=false --latest
+
+  feed:
+    needs: [plan, publish]
+    permissions:
+      contents: write
+    # A release published with GITHUB_TOKEN fires no `release` event, so call the feed directly.
+    uses: ./.github/workflows/update-feed.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}

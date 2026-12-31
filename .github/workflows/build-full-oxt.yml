@@ -4,11 +4,22 @@ name: build-full-oxt
 # jossa mukana libvoikko + riippuvuudet + voikko-fi-sanasto +
 # lisenssit + vastaava lähdekoodi erillisenä artefaktina.
 # Standard public runners have free compute, but artifact storage is quota-based.
-# Manual only. Standard public macOS runner; no Actions artifacts or cache.
+# Run by hand or by release.yml. Standard public macOS runner; no Actions artifacts or cache.
 # Successful host-checked files go to a draft GitHub release, never auto-publish.
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Upload to this existing draft release (empty: make a test draft)'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Upload to this existing draft release (empty: make a test draft)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -78,7 +89,7 @@ jobs:
              dist/corresponding-sources/README.md
           cp -r adapters/libreoffice/xproofreader/.ci-staging/licenses \
              dist/corresponding-sources/licenses
-          tar -czf dist/punakyna-corresponding-sources.tar.gz \
+          tar -czf dist/punakyna-oxt-corresponding-sources.tar.gz \
             -C dist corresponding-sources
           ls -la dist/
 
@@ -86,7 +97,7 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           curl --fail --location --retry 2 \
-            https://download.documentfoundation.org/libreoffice/stable/26.8.2/mac/aarch64/LibreOffice_26.8.2_MacOS_aarch64.dmg \
+            https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.2.2/mac/aarch64/LibreOffice_26.8.2.2_MacOS_aarch64.dmg \
             --output "$RUNNER_TEMP/libreoffice.dmg"
           echo "9f24fe83ab1ed5c95eb3df580119f32932f713e577feeac02bf619fb00749b55  $RUNNER_TEMP/libreoffice.dmg" | shasum -a 256 --check
           hdiutil attach "$RUNNER_TEMP/libreoffice.dmg" -mountpoint "$RUNNER_TEMP/lo-mount" -nobrowse -readonly
@@ -105,16 +116,22 @@ jobs:
       - name: Stage checked files in draft release (no Actions storage)
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -eu
+          cd dist
+          FILES="punakyna-full-macos.oxt punakyna-oxt-corresponding-sources.tar.gz"
+          shasum -a 256 $FILES > SHA256-oxt.txt
+          if [ -n "$RELEASE_TAG" ]; then
+            gh release upload "$RELEASE_TAG" $FILES SHA256-oxt.txt --clobber
+            exit 0
+          fi
           TAG="punakyna-macos-candidate-${GITHUB_RUN_ID}"
-          shasum -a 256 dist/punakyna-full-macos.oxt dist/punakyna-corresponding-sources.tar.gz > dist/SHA256SUMS.txt
           printf '%s\n' \
             'Signed arm64 test candidate. Signature verification, standalone engine and actual LibreOffice.app UNO host smoke passed.' \
             'GUI F7, visible underline and user-click correction remain unverified. Draft only; not a public release.' \
-            > dist/release-notes.txt
+            > release-notes.txt
           gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
             --title "Punakynä macOS test candidate $GITHUB_RUN_ID" \
-            --notes-file dist/release-notes.txt \
-            dist/punakyna-full-macos.oxt \
-            dist/punakyna-corresponding-sources.tar.gz dist/SHA256SUMS.txt
+            --notes-file release-notes.txt \
+            $FILES SHA256-oxt.txt

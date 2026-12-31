@@ -119,7 +119,7 @@ Muotojen yksityiskohdat:
 | `--min-severity` | `error`, `warning`, `style`, `info` | Näyttää vain vähintään tämän vakavuustason havainnot. |
 | `--ignore-rules` | `SÄÄNTÖ,...` | Ohittaa pilkulla erotellut sääntö-id:t (kirjainkoosta riippuvainen). |
 | `--only-rules` | `SÄÄNTÖ,...` | Näyttää vain pilkulla erotellut sääntö-id:t (kirjainkoosta riippuvainen; suodattaa ennen `--fail-on`, `--max-issues`, tulostusta, `--diff`, `--apply`, `--html` ja `--stats` -toimintoja). Jos molemmat annetaan, `--only-rules` rajaa ensin sallitut ja `--ignore-rules` poistaa niistä. |
-| `--ignore-words` | `SANA,...` | Ohittaa pilkulla erotellut sanat `SPELL`/`SPELL_UNKNOWN`-tarkistuksessa. |
+| `--ignore-words` | `SANA,...` | Ohittaa pilkulla erotellut sanat `SPELL`-, `SPELL_UNKNOWN`- ja `COMPOUND_KOTUS_*`-havainnoissa. Erilleen kirjoitettu yhdyssana annetaan kuten tekstissä, esim. `"kaupungin osa"`. |
 | `--wordlist` | `TIEDOSTO` | Lukee lisäsanalistan tiedostosta (yksi sana rivillä, `#`-kommentit ohitetaan). |
 | `--no-user-wordlist` | lippu | Ei lataa käyttäjän pysyvää sanalistaa (`~/.config/punakyna/wordlist.txt`). |
 | `--add-word` | `SANA` | Lisää sanan käyttäjän omaan sanalistaan. |

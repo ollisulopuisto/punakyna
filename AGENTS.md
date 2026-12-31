@@ -1,5 +1,13 @@
 # Agent instructions
 
+- **Releasing:** log changes under `## Unreleased` in `CHANGELOG.md`, run
+  `python3 scripts/release.py prepare X.Y.Z` and open a PR. **Merging a version change
+  to main publishes it** (`.github/workflows/release.yml`: tests, app, OXT, publish,
+  LibreOffice feed). Never merge one without the human's explicit approval. Do not push tags.
+- 2026-12-31 (0.1.33): release automation, public OXT + update feed, and fixes found on
+  the dev split of `eval/score_wikiedits.py` (`tests/test_real_error_followups.py`).
+  Tune only on dev, never on test. Next: valid-word errors (`form`: 2/78 found).
+
 - 2026-12-31 (Bolt, `bolt/perf-text-stats`): `text_stats()` (`punakyna/stats.py`) scans each
   sentence with one `findall` instead of one `Match` per word (README −30 %, TODO −31 % CPU time).
   Parity and batch guard: `tests/test_stats_perf.py`. Next: other bottlenecks outside open PRs.

@@ -35,3 +35,27 @@ def test_feed_workflow_uses_fixed_release_and_skips_drafts():
     assert 'update-feed' in wf and 'github.event.release.draft' in wf
     assert 'prerelease' not in wf.split('if:')[1].split('\n')[0]
     assert 'runs-on: ubuntu-latest' in wf
+
+
+def test_host_smoke_checks_the_update_path_behind_a_redirect(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(D)
+    import urllib.request
+    import zipfile
+    host_spec = importlib.util.spec_from_file_location('test_macos_host_mod', os.path.join(D, 'test_macos_host.py'))
+    host = importlib.util.module_from_spec(host_spec)
+    host_spec.loader.exec_module(host)
+    oxt = tmp_path / 'new.oxt'
+    with zipfile.ZipFile(oxt, 'w') as z:
+        z.write(os.path.join(D, 'description.xml'), 'description.xml')
+        z.writestr('muu.txt', 'x')
+    with host.feed_server(oxt) as url:
+        old = host.outdated_copy(oxt, tmp_path / 'old.oxt', url)
+        with zipfile.ZipFile(old) as z:
+            text = z.read('description.xml').decode()
+            assert z.read('muu.txt') == b'x'
+        assert '<version value="0.0.1"/>' in text and url in text and 'github.com' not in text
+        with urllib.request.urlopen(url) as r:
+            assert r.url != url, 'GitHub ohjaa lataukset: testin pitää tehdä samoin'
+            assert r.read().decode() == mod.build('host-smoke')
+    wf = open(os.path.join(D, '..', '..', '..', '.github', 'workflows', 'build-full-oxt.yml'), encoding='utf-8').read()
+    assert 'test_macos_host.py' in wf

@@ -1,5 +1,18 @@
 # Punakynä for LibreOffice
 
+## Install and update (Apple-silicon Mac)
+
+1. Download `punakyna-full-macos.oxt` from the
+   [latest release](https://github.com/ollisulopuisto/punakyna/releases/latest)
+   and open it, or add it in Tools > Extensions. Restart LibreOffice.
+2. Later versions: Tools > Extensions > **Check for Updates**. LibreOffice's own
+   automatic update check, if enabled, looks at extensions too. It asks before
+   installing; nothing is replaced silently.
+
+Updates come from a small feed file, `punakyna.update.xml`, on the fixed
+`update-feed` release. The release workflow rewrites it after each publication.
+Test builds from before 0.1.12 point to an older address and must be replaced by hand once.
+
 ## Bundled macOS test package
 
 The Apple-silicon OXT bundles the Python engine, arm64 native libraries,
@@ -41,9 +54,9 @@ closure. See `SOURCES-README.md`. Distribute the corresponding-source archive
 alongside the OXT. Do not treat short-lived Actions artifacts as permanent
 source distribution.
 
-The packaging workflow is manual-only. Do not run builds or upload artifacts
-until account-wide storage cost clearance is established. Standard public
-runner compute being free does not establish free artifact storage.
+`.github/workflows/release.yml` builds, tests and publishes the OXT with every
+release. `build-full-oxt.yml` run by hand makes a draft test candidate. Neither uses
+Actions artifacts or cache: files pass through a draft GitHub release.
 
 ### Rebuilding `voikko-fi` 2.6 from source (upstream reference)
 
@@ -95,13 +108,10 @@ Before delivery, additionally verify in the actual Mac GUI: visible Finnish
 grammar underline, F7 suggestion, and applying the suggestion through the UI.
 The harness's programmatic replacement does not prove these UI interactions.
 Record OXT SHA-256, macOS/LibreOffice versions, exact commands and outcomes.
-Unrun tests are not passes. No Actions build or upload is authorized until
-the separate account-wide storage-cost gate is cleared.
+Unrun tests are not passes.
 
 
-The manual workflow now avoids Actions artifact and cache storage entirely.
-It uses the standard public-repository arm64 macos-15 runner, installs the
+The workflow uses the standard public-repository arm64 macos-15 runner, installs the
 actual LibreOffice host, runs the signature/engine/UNO-host gates, and stages
-successful files in a draft GitHub release. It never auto-publishes a release.
-This does not authorize another storage-bearing workflow. A failed host gate
-stops before draft asset upload; GUI validation remains a separate gate.
+successful files in a draft GitHub release. A failed host gate stops before the
+upload, and `release.yml` then publishes nothing. GUI validation remains manual.
