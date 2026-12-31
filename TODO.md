@@ -1,5 +1,13 @@
 # TODO
 
+## 2026-12-30 (wave 7): sovitinpariteetti (`detect_repetition`), HTML-muokkaimen suodattimet/haku & Bolt #8
+
+- Tehty 3 rinnakkaisen aliohjelma-agentin avulla (`feat/adapter-parity-batch8-bolt8`, pinottu PR #81:n päälle):
+  - **Sovitinpariteetti (`adapters/browser/native_host.py`, `adapters/libreoffice/xproofreader/punakyna_style_settings.py`):** lisätty `detect_repetition` (`STYLE_REPETITION`) sekä selaimen native-isännän validointiin että LibreOfficen tyyliasetusdialogiin (ei päällekkäisiä widgettejä; `tests/test_browser_adapter.py`, `tests/test_lo_features.py`).
+  - **HTML-muokkaimen suodattimet & haku (`punakyna/report.py`, `tests/test_report_workbench.py`):** yleisyysjärjestetty sääntövalikko (`#pk-rule-filter`), live-teksti-haku (`#pk-search`, `/` ja `Escape`), sekä näppäinoikotievinkki (`.wb-shortcuts`). AND-yhdistelmä vakavuus-, sääntö- ja hakusuodattimille (`.issue` + `<mark>`).
+  - **⚡ Bolt #8 (`punakyna/rules.py`, `tests/test_rules_perf.py`):** ankkuroitu `_check_fulltext_typo()`-skannerit `str.find()`-pohjaisiksi ja tiukennettu `check_typography()`-portteja. 11-kierroksinen lomitettu A/B: `_check_fulltext_typo(README.md)` `−71,6 %` (`3,53×`), `TODO.md` `−61,5 %` (`2,60×`), `dirty_20p` `−47,0 %` (`1,89×`), `check_typography(README.md)` `−23,6 %` (`1,31×`), `check_text(README.md)` `−8,0 %` (`1,09×`). 100 % pariteetti.
+- Seuraavaksi: odota PR #80/#81 yhdistämistä; korjaa halutessasi `_NUM_HY_HINT`-puute `'sien'` (esim. `3 bittisien`) omana testattuna muutoksenaan; laajempi held-out-arviointiaineisto (`ROADMAP.md` 1).
+
 ## 2026-12-30 (wave 6): `STYLE_REPETITION` (79 sääntöä), CLI-parannukset, dokumentaatiosynkronointi & Bolt #7
 
 - Tehty 3 rinnakkaisen aliohjelma-agentin avulla (`feat/repetition-cli-and-bolt7`, pinottu PR #80:n päälle):

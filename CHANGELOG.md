@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **Adapter `detect_repetition` parity, HTML workbench rule filter/search, and Bolt #8 (`rules.py` hot-path):**
+  - **Adapter parity (`adapters/browser/native_host.py`, `adapters/libreoffice/xproofreader/punakyna_style_settings.py`, `tests/test_browser_adapter.py`, `tests/test_lo_features.py`):**
+    Added `detect_repetition` (`STYLE_REPETITION`) validation and pass-through
+    to the browser native host, plus the checkbox and backwards-compatible
+    `build_profile()`/`resolve_dialog_profile()` support in the LibreOffice
+    style settings dialog (non-overlapping widget geometry verified; preset
+    switches consistently reset all style rule toggles including
+    `detect_repetition` while preserving `narrator`/`reader`).
+  - **HTML workbench filters & search (`punakyna/report.py`, `tests/test_report_workbench.py`):**
+    Added frequency-sorted rule-ID dropdown (`#pk-rule-filter`), live text
+    search (`#pk-search`, `/` focus, `Escape` clear+blur), and compact
+    keyboard shortcut hint (`.wb-shortcuts`). AND-composes across severity,
+    rule ID, and search for both `.issue` cards and `<mark>` dimming (hidden
+    in `@media print`, zero `innerHTML`, zero external deps).
+  - **⚡ Bolt #8 (`punakyna/rules.py`, `tests/test_rules_perf.py`, `.jules/bolt.md`):**
+    Replaced leading-lookbehind full-text regexes with `str.find()`-anchored
+    scanners (`_iter_colon_sp`, `_iter_sp_before`, `_iter_paren_r`,
+    `_iter_anchored_digits`), stripped leading lookbehinds with 1-char guards,
+    and tightened `_RE_NUM_HY` / `_RE_ABBR` / `_RE_PERCENT` / `_RE_UNIT_NODOT`
+    gates (retaining `_blank_before()` O(1) backward scan from PR #80).
+    11-round single-process interleaved A/B (M1 Max, Python 3.13.11,
+    `libvoikko 4.3.3`): `_check_fulltext_typo(README.md)` `12.2657 → 3.4780 ms`
+    (`−71.6%`, `3.53×`), `TODO.md` `54.9017 → 21.1262 ms` (`−61.5%`, `2.60×`),
+    `dirty_20p` `1.0128 → 0.5367 ms` (`−47.0%`, `1.89×`),
+    `check_typography(README.md)` `5.2963 → 4.0490 ms` (`−23.6%`, `1.31×`),
+    `check_text(README.md)` `111.3106 → 102.3889 ms` (`−8.0%`, `1.09×`). Parity
+    tests pinned to pre-Bolt #8 commit `9576f94` plus frozen golden cases.
+
 - **PR #80 review fixes (Round 2, `2d3815b`):**
   - **CI red fixed:** `tests/test_report_workbench.py` calls `pytest.skip('node puuttuu')`
     but never imported `pytest` (ruff `F821`), which is the step that failed run

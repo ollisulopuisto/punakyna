@@ -126,15 +126,18 @@ def test_presets_and_officialese_helpers(monkeypatch):
     assert mod.build_profile('selkokieli').max_sentence_words == 12
     assert mod.build_profile('standard').officialese is False
 
-    custom = mod.build_profile('custom', officialese=True, max_sentence_words=18)
+    custom = mod.build_profile('custom', officialese=True, max_sentence_words=18, detect_repetition=True)
     assert custom.officialese is True
     assert custom.max_sentence_words == 18
+    assert custom.detect_repetition is True
     assert mod.preset_for_profile(custom) == 'custom'
+
+    assert mod.build_profile('virkakieli', detect_repetition=True).detect_repetition is True
 
     with pytest.raises(ValueError):
         mod.build_profile('nonexistent')
 
-    # Switching preset applies preset defaults while keeping narrator/reader.
+    # Switching preset applies preset defaults (including detect_repetition) while keeping narrator/reader.
     switched = mod.resolve_dialog_profile(
         StyleProfile.preset('standard'),
         'selkokieli',
@@ -143,6 +146,7 @@ def test_presets_and_officialese_helpers(monkeypatch):
         reader='sina',
         max_sentence_words=0,
         officialese=False,
+        detect_repetition=True,
     )
     assert switched == StyleProfile(
         prefer_active=True,
@@ -150,9 +154,10 @@ def test_presets_and_officialese_helpers(monkeypatch):
         reader='sina',
         max_sentence_words=12,
         officialese=True,
+        detect_repetition=False,
     )
 
-    # Keeping the same preset saves manual overrides including officialese.
+    # Keeping the same preset saves manual overrides including officialese and detect_repetition.
     tweaked = mod.resolve_dialog_profile(
         StyleProfile.preset('standard'),
         'standard',
@@ -161,6 +166,7 @@ def test_presets_and_officialese_helpers(monkeypatch):
         reader='any',
         max_sentence_words=20,
         officialese=True,
+        detect_repetition=True,
     )
     assert tweaked == StyleProfile(
         prefer_active=False,
@@ -168,7 +174,20 @@ def test_presets_and_officialese_helpers(monkeypatch):
         reader='any',
         max_sentence_words=20,
         officialese=True,
+        detect_repetition=True,
     )
+
+    # Omitting detect_repetition preserves backwards compatibility for existing callers.
+    legacy = mod.resolve_dialog_profile(
+        StyleProfile.preset('standard'),
+        'standard',
+        prefer_active=False,
+        narrator='any',
+        reader='any',
+        max_sentence_words=20,
+        officialese=True,
+    )
+    assert legacy.detect_repetition is False
 
 
 def test_style_settings_dialog_saves_preset_and_officialese(monkeypatch, tmp_path):
@@ -215,31 +234,122 @@ def test_style_settings_dialog_saves_preset_and_officialese(monkeypatch, tmp_pat
         mod.StyleSettings(ctx).execute(())
         return items
 
+    def _run_dialog_with_model(action, dialog_result=1):
+        items = {}
+        holder = {}
+
+        class Model:
+            def createInstance(self, kind):
+                return types.SimpleNamespace()
+
+            def insertByName(self, name, item):
+                items[name] = item
+
+        class Dialog:
+            def setModel(self, m):
+                self.model = m
+                holder['model'] = m
+
+            def createPeer(self, toolkit, parent):
+                pass
+
+            def execute(self):
+                action(items)
+                return dialog_result
+
+            def dispose(self):
+                pass
+
+        class ServiceManager:
+            def createInstanceWithContext(self, name, ctx):
+                if name.endswith('UnoControlDialogModel'):
+                    return Model()
+                if name.endswith('UnoControlDialog'):
+                    return Dialog()
+                return types.SimpleNamespace()
+
+        ctx = types.SimpleNamespace(ServiceManager=ServiceManager())
+        mod.StyleSettings(ctx).execute(())
+        return holder['model'], items
+
     # Select virkakieli preset and save without manually ticking checkboxes.
-    items = run_dialog(lambda w: setattr(w['preset'], 'SelectedItems', (mod.PRESET_VALUES.index('virkakieli'),)))
+    model, items = _run_dialog_with_model(
+        lambda w: setattr(w['preset'], 'SelectedItems', (mod.PRESET_VALUES.index('virkakieli'),))
+    )
     assert items['officialese'].State == 0
+    assert items['detect_repetition'].State == 0
+    assert items['detect_repetition'].Label == 'Huomauta toistuvista virkkeiden aluista (3+ peräkkäin)'
     assert load_profile() == StyleProfile.preset('virkakieli')
 
-    # Re-open: preset and officialese are preselected; toggle officialese off and save.
-    def disable_officialese(w):
+    # Verify all dialog controls fit within bounds and do not overlap.
+    names = list(items.keys())
+    for n in names:
+        w = items[n]
+        assert w.PositionX >= 0 and w.PositionY >= 0
+        assert w.PositionX + w.Width <= model.Width, f'{n} exceeds dialog width'
+        assert w.PositionY + w.Height <= model.Height, f'{n} exceeds dialog height'
+    for i, a_name in enumerate(names):
+        a = items[a_name]
+        for b_name in names[i + 1:]:
+            b = items[b_name]
+            overlap_x = a.PositionX < b.PositionX + b.Width and b.PositionX < a.PositionX + a.Width
+            overlap_y = a.PositionY < b.PositionY + b.Height and b.PositionY < a.PositionY + a.Height
+            assert not (overlap_x and overlap_y), f'{a_name} overlaps {b_name}'
+
+    # Re-open: preset and officialese are preselected; toggle officialese off and detect_repetition on.
+    def disable_officialese_and_enable_repetition(w):
         assert w['preset'].SelectedItems == (mod.PRESET_VALUES.index('virkakieli'),)
         assert w['officialese'].State == 1
+        assert w['detect_repetition'].State == 0
         assert int(w['max_words'].Value) == 15
         w['officialese'].State = 0
+        w['detect_repetition'].State = 1
         w['max_words'].Value = 25.0
 
-    run_dialog(disable_officialese)
+    run_dialog(disable_officialese_and_enable_repetition)
     assert load_profile() == StyleProfile(
         prefer_active=True,
         narrator='any',
         reader='any',
         max_sentence_words=25,
         officialese=False,
+        detect_repetition=True,
     )
+
+    # Re-open: detect_repetition is preselected; switching preset applies preset defaults consistently.
+    def switch_preset_resets_repetition(w):
+        assert w['preset'].SelectedItems == (mod.PRESET_VALUES.index('custom'),)
+        assert w['detect_repetition'].State == 1
+        w['preset'].SelectedItems = (mod.PRESET_VALUES.index('selkokieli'),)
+
+    run_dialog(switch_preset_resets_repetition)
+    assert load_profile() == StyleProfile.preset('selkokieli')
+
+    # Re-open on selkokieli: enable detect_repetition, save, then untick and save.
+    def enable_repetition(w):
+        assert w['preset'].SelectedItems == (mod.PRESET_VALUES.index('selkokieli'),)
+        assert w['detect_repetition'].State == 0
+        w['detect_repetition'].State = 1
+
+    run_dialog(enable_repetition)
+    assert load_profile().detect_repetition is True
+
+    def disable_repetition(w):
+        assert w['detect_repetition'].State == 1
+        w['detect_repetition'].State = 0
+
+    run_dialog(disable_repetition)
+    assert load_profile() == StyleProfile.preset('selkokieli')
 
     # Cancel does not persist changes.
     before = load_profile()
-    run_dialog(lambda w: setattr(w['preset'], 'SelectedItems', (mod.PRESET_VALUES.index('selkokieli'),)), dialog_result=0)
+    run_dialog(
+        lambda w: (
+            setattr(w['preset'], 'SelectedItems', (mod.PRESET_VALUES.index('standard'),)),
+            setattr(w['detect_repetition'], 'State', 1),
+        ),
+        dialog_result=0,
+    )
     assert load_profile() == before
 
 

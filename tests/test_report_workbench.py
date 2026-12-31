@@ -470,6 +470,7 @@ def test_workbench_js_syntax_and_interactive_behavior():
     assert run.returncode == 0, f'Workbench JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
     assert run.stdout.strip() == 'OK'
 
+
 _DOM_MOCK_HELPERS = """
 function makeClassList(initial = []) {
   const s = new Set(initial.filter(Boolean));
@@ -627,4 +628,362 @@ def test_workbench_clear_all_reachable_when_every_span_is_invalid():
 
     run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
     assert run.returncode == 0, f'Workbench JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
+    assert run.stdout.strip() == 'OK'
+
+
+
+def test_rule_filter_search_and_shortcut_hint_markup():
+    text = 'Ostin 10kg, 20kg, 30kg omenaa. Kirjoitin virhe1 ja virhe2 sekä tyyli. Lopuksi paha.'
+    # Check slices cleanly
+    suggs = [
+        Suggestion('STYLE_NOTE', 'style', 'style', text.index('tyyli'), text.index('tyyli') + 5, 'Tyylihuomio', ['tapa']),
+        Suggestion('SPELL', 'spelling', 'error', text.index('virhe1'), text.index('virhe1') + 6, 'Oikeinkirjoitus', ['virheen']),
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('10kg'), text.index('10kg') + 4, 'Lisää väli', ['10 kg']),
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('20kg'), text.index('20kg') + 4, 'Lisää väli', ['20 kg']),
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('30kg'), text.index('30kg') + 4, 'Lisää väli', ['30 kg']),
+        Suggestion('SPELL', 'spelling', 'error', text.index('virhe2'), text.index('virhe2') + 6, 'Oikeinkirjoitus', ['virheen2']),
+        Suggestion('R"><script>alert(1)</script>', 'typo', 'info', text.index('paha'), text.index('paha') + 4, 'XSS <b>viesti</b>', ['<img src=x>']),
+    ]
+    html_out = render_html_report(text, suggs, title='Suodattimet')
+
+    # Rule filter select & frequency-sorted options
+    assert '<select id="pk-rule-filter" aria-label="Suodata säännön mukaan">' in html_out
+    sel_m = re.search(r'<select id="pk-rule-filter"[^>]*>(.*?)</select>', html_out, re.S)
+    assert sel_m is not None
+    options = re.findall(r'<option value="([^"]*)">([^<]*)</option>', sel_m.group(1))
+    assert options[0] == ('all', 'Kaikki säännöt')
+    # Sorted by frequency desc, tie-break alphabetically
+    assert options[1][1] == 'TYPO_UNIT_SPACE (3)'
+    assert options[2][1] == 'SPELL (2)'
+    # Ties of count 1
+    tail_values = {v for v, _ in options[3:]}
+    assert 'STYLE_NOTE' in tail_values
+    assert 'R&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;' in tail_values
+    assert [lbl for _, lbl in options[3:]] == [
+        'R&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; (1)',
+        'STYLE_NOTE (1)',
+    ]
+
+    # Live search input inside .filters
+    filters_m = re.search(r'<div class="filters"[^>]*>(.*?)</div>', html_out, re.S)
+    assert filters_m is not None
+    filters_block = filters_m.group(1)
+    assert 'id="pk-rule-filter"' in filters_block
+    assert '<input type="search" id="pk-search" placeholder="Hae havainnoista..." aria-label="Hae havainnoista">' in filters_block
+
+    # Keyboard shortcut hint (muted, hidden in @media print)
+    assert 'class="wb-shortcuts"' in html_out
+    assert 'Näppäimet: j/k seuraava/edellinen · a hyväksy · i ohita · / haku' in html_out
+    print_css = _extract_print_css(html_out)
+    assert '.wb-shortcuts' in print_css
+    assert '.filters' in print_css
+
+    # Every <mark> carries escaped data-rule and 1-based data-idx
+    marks = re.findall(r'<mark id="pk-issue-(\d+)"([^>]*)>', html_out)
+    assert len(marks) == len(suggs)
+    for idx_str, attrs in marks:
+        assert f'data-idx="{idx_str}"' in attrs
+        assert 'data-rule="' in attrs
+    # Escaped XSS rule id on mark and issue
+    assert 'data-rule="R&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"' in html_out
+    assert '<script>alert(1)</script>' not in html_out
+    assert '<img src=x>' not in html_out
+    assert 'innerHTML' not in _extract_js(html_out)
+
+    # Empty state keeps filter controls clean
+    empty_html = render_html_report('Puhdas.', [], title='Tyhjä')
+    assert '<select id="pk-rule-filter" aria-label="Suodata säännön mukaan">' in empty_html
+    assert 'Kaikki säännöt' in empty_html
+    assert 'id="pk-search"' in empty_html
+    assert 'class="wb-shortcuts"' in empty_html
+
+
+def test_rule_filter_and_live_search_js_behavior():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node puuttuu')
+
+    text = 'Ostin 10kg omenaa. Kirjoitin virhe1 ja huono sana.'
+    suggs = [
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('10kg'), text.index('10kg') + 4, 'Lisää sitova välilyönti', ['10\u00a0kg']),
+        Suggestion('SPELL', 'spelling', 'error', text.index('virhe1'), text.index('virhe1') + 6, 'Tuntematon sana', ['virheen', 'oikeaMuoto']),
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'error', text.index('omenaa'), text.index('omenaa') + 6, 'Yksikköesimerkki', ['omenaa']),
+        Suggestion('STYLE_NOTE', 'style', 'style', text.index('huono'), text.index('huono') + 5, 'Tyylihuomautus', ['heikko']),
+    ]
+    html_out = render_html_report(text, suggs, title='Suodatin-JS')
+    raw_json, _ = _extract_json_payload(html_out)
+    js = _extract_js(html_out)
+
+    chk = subprocess.run([node, '--check'], input=js, text=True, capture_output=True)
+    assert chk.returncode == 0, f'JS syntax error:\n{chk.stderr}'
+
+    # Extract data-search values generated by report.py for exact parity
+    issue_attrs = re.findall(
+        r'<div class="issue [^"]*" data-sev="([^"]*)" data-rule="([^"]*)" data-issue-id="(\d+)" data-search="([^"]*)"',
+        html_out,
+    )
+    assert len(issue_attrs) == 4
+    import html as _html
+    issue_specs = [
+        {
+            'sev': _html.unescape(sev),
+            'rule': _html.unescape(rule),
+            'id': idx,
+            'search': _html.unescape(ds),
+        }
+        for sev, rule, idx, ds in issue_attrs
+    ]
+
+    harness = textwrap.dedent(
+        f"""
+        const assert = require('assert');
+        const RAW_JSON = {json.dumps(raw_json)};
+        const ISSUE_SPECS = {json.dumps(issue_specs)};
+
+        function makeClassList(initial = []) {{
+          const s = new Set(initial.filter(Boolean));
+          return {{
+            add: (...xs) => xs.forEach((x) => s.add(x)),
+            remove: (...xs) => xs.forEach((x) => s.delete(x)),
+            contains: (x) => s.has(x),
+            toggle: (x, force) => {{
+              if (force === undefined) {{
+                if (s.has(x)) {{ s.delete(x); return false; }}
+                s.add(x); return true;
+              }}
+              if (force) s.add(x); else s.delete(x);
+              return Boolean(force);
+            }},
+          }};
+        }}
+
+        function makeEl(tag, attrs = {{}}, classes = []) {{
+          const listeners = {{}};
+          const map = {{ ...attrs }};
+          const el = {{
+            tagName: tag.toUpperCase(),
+            attrs: map,
+            classList: makeClassList(classes),
+            textContent: '',
+            value: attrs.value !== undefined ? attrs.value : '',
+            disabled: false,
+            hidden: false,
+            focused: false,
+            style: {{}},
+            isContentEditable: false,
+            children: [],
+            getAttribute: (k) => (k in map ? map[k] : null),
+            setAttribute: (k, v) => {{ map[k] = String(v); }},
+            removeAttribute: (k) => {{ delete map[k]; }},
+            addEventListener: (ev, fn) => {{ (listeners[ev] ||= []).push(fn); }},
+            dispatch: (ev, evtObj = {{}}) => {{
+              const e = {{
+                target: el,
+                preventDefault() {{ this.defaultPrevented = true; }},
+                ...evtObj,
+              }};
+              (listeners[ev] || []).forEach((fn) => fn(e));
+              return e;
+            }},
+            click() {{ if (!this.disabled) this.dispatch('click'); }},
+            focus() {{ this.focused = true; document.activeElement = this; }},
+            blur() {{ this.focused = false; if (document.activeElement === this) document.activeElement = body; }},
+            scrollIntoView() {{}},
+            appendChild(c) {{ this.children.push(c); return c; }},
+            removeChild(c) {{ this.children = this.children.filter((x) => x !== c); }},
+            select() {{}},
+            closest(sel) {{
+              if (sel === '[contenteditable="true"]' && this.isContentEditable) return this;
+              return null;
+            }},
+          }};
+          return el;
+        }}
+
+        const pkData = makeEl('script', {{ id: 'pk-data', type: 'application/json' }});
+        pkData.textContent = RAW_JSON;
+        const counter = makeEl('span', {{ id: 'pk-counter' }});
+        const status = makeEl('span', {{ id: 'pk-status' }});
+        const acceptAllBtn = makeEl('button', {{ id: 'pk-accept-all' }});
+        const clearAllBtn = makeEl('button', {{ id: 'pk-clear-all' }});
+        const copyBtn = makeEl('button', {{ id: 'pk-copy-fixed' }});
+        const downloadBtn = makeEl('button', {{ id: 'pk-download-txt' }});
+        const docOriginal = makeEl('div', {{ id: 'pk-doc-original' }}, ['doc']);
+        const docFixed = makeEl('div', {{ id: 'pk-doc-fixed' }}, ['doc', 'doc-fixed']);
+        docFixed.hidden = true;
+
+        const filterAll = makeEl('button', {{ 'data-sev': 'all', 'aria-pressed': 'true' }}, ['filter-btn', 'active']);
+        const filterErr = makeEl('button', {{ 'data-sev': 'error', 'aria-pressed': 'false' }}, ['filter-btn', 'sev-error']);
+        const filterWarn = makeEl('button', {{ 'data-sev': 'warning', 'aria-pressed': 'false' }}, ['filter-btn', 'sev-warning']);
+        const ruleSelect = makeEl('select', {{ id: 'pk-rule-filter', value: 'all' }});
+        const searchInput = makeEl('input', {{ id: 'pk-search', type: 'search', value: '' }});
+
+        const issueEls = ISSUE_SPECS.map((sp) => {{
+          const el = makeEl('div', {{
+            'data-sev': sp.sev,
+            'data-rule': sp.rule,
+            'data-issue-id': sp.id,
+            'data-search': sp.search,
+          }}, ['issue', 'sev-' + sp.sev]);
+          // Simulate noisy card UI text that must NOT match search
+          el.textContent = sp.rule + ' Hyväksy Ohita Merkit Näytä tekstissä';
+          return el;
+        }});
+        const marks = ISSUE_SPECS.map((sp) =>
+          makeEl('mark', {{
+            id: 'pk-issue-' + sp.id,
+            'data-sev': sp.sev,
+            'data-rule': sp.rule,
+            'data-idx': sp.id,
+          }}, ['sev-' + sp.sev])
+        );
+
+        const byId = {{
+          'pk-data': pkData,
+          'pk-counter': counter,
+          'pk-status': status,
+          'pk-accept-all': acceptAllBtn,
+          'pk-clear-all': clearAllBtn,
+          'pk-copy-fixed': copyBtn,
+          'pk-download-txt': downloadBtn,
+          'pk-doc-original': docOriginal,
+          'pk-doc-fixed': docFixed,
+          'pk-rule-filter': ruleSelect,
+          'pk-search': searchInput,
+        }};
+        marks.forEach((m) => {{ byId[m.getAttribute('id')] = m; }});
+
+        const body = makeEl('body');
+        const docListeners = {{}};
+        global.document = {{
+          activeElement: body,
+          body,
+          getElementById: (id) => byId[id] || null,
+          createElement: (tag) => makeEl(tag),
+          addEventListener: (ev, fn) => {{ (docListeners[ev] ||= []).push(fn); }},
+          querySelectorAll: (sel) => {{
+            if (sel === '.filter-btn') return [filterAll, filterErr, filterWarn];
+            if (sel === '.issue') return issueEls;
+            if (sel === 'mark[data-sev]') return marks;
+            return [];
+          }},
+        }};
+
+        function keydown(key, target = body, extra = {{}}) {{
+          const evt = {{ key, target, preventDefault() {{ this.defaultPrevented = true; }}, ...extra }};
+          (docListeners.keydown || []).forEach((fn) => fn(evt));
+          return evt;
+        }}
+        function visibleIds() {{
+          return issueEls.filter((e) => !e.classList.contains('is-hidden')).map((e) => e.getAttribute('data-issue-id'));
+        }}
+        function litMarkIds() {{
+          return marks.filter((m) => !m.classList.contains('is-dim')).map((m) => m.getAttribute('data-idx'));
+        }}
+
+        {js}
+
+        // Initially all visible and all marks lit
+        assert.deepStrictEqual(visibleIds(), ['1', '2', '3', '4']);
+        assert.deepStrictEqual(litMarkIds(), ['1', '2', '3', '4']);
+
+        // Rule filter alone
+        ruleSelect.value = 'TYPO_UNIT_SPACE';
+        ruleSelect.dispatch('change');
+        assert.deepStrictEqual(visibleIds(), ['1', '3']);
+        assert.deepStrictEqual(litMarkIds(), ['1', '3']);
+
+        // Compose with severity filter (AND logic)
+        filterErr.click();
+        assert.deepStrictEqual(visibleIds(), ['3']);
+        assert.deepStrictEqual(litMarkIds(), ['3']);
+
+        // Compose with search (mismatch -> none)
+        searchInput.value = '10kg';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), []);
+        assert.deepStrictEqual(litMarkIds(), []);
+
+        // Relax severity to all while keeping rule=TYPO_UNIT_SPACE & search=10kg
+        filterAll.click();
+        assert.deepStrictEqual(visibleIds(), ['1']);
+        assert.deepStrictEqual(litMarkIds(), ['1']);
+
+        // Clear rule filter, search case-insensitively by suggestion replacement
+        ruleSelect.value = 'all';
+        ruleSelect.dispatch('change');
+        searchInput.value = 'OIKEAMUOTO';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), ['2']);
+        assert.deepStrictEqual(litMarkIds(), ['2']);
+
+        // Search by message
+        searchInput.value = 'tyylihuomautus';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), ['4']);
+        assert.deepStrictEqual(litMarkIds(), ['4']);
+
+        // Search by rule ID
+        searchInput.value = 'spell';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), ['2']);
+        assert.deepStrictEqual(litMarkIds(), ['2']);
+
+        // Search by fragment
+        searchInput.value = 'OMENAA';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), ['3']);
+        assert.deepStrictEqual(litMarkIds(), ['3']);
+
+        // UI chrome text ("hyväksy") must NOT match
+        searchInput.value = 'hyväksy';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), []);
+        assert.deepStrictEqual(litMarkIds(), []);
+
+        // Focus issue 3 when visible, then hide via search -> clears focus
+        searchInput.value = '';
+        searchInput.dispatch('search');
+        assert.deepStrictEqual(visibleIds(), ['1', '2', '3', '4']);
+        keydown('j');
+        assert.strictEqual(issueEls[0].classList.contains('is-focused'), true);
+        ruleSelect.value = 'STYLE_NOTE';
+        ruleSelect.dispatch('change');
+        assert.strictEqual(issueEls[0].classList.contains('is-focused'), false);
+        keydown('j');
+        assert.strictEqual(issueEls[3].classList.contains('is-focused'), true);
+
+        // '/' focuses search when outside editable elements
+        const evIgnored1 = keydown('/', makeEl('input'));
+        assert.strictEqual(searchInput.focused, false);
+        assert.strictEqual(Boolean(evIgnored1.defaultPrevented), false);
+        const evIgnored2 = keydown('/', ruleSelect);
+        assert.strictEqual(searchInput.focused, false);
+        const evIgnored3 = keydown('/', makeEl('textarea'));
+        assert.strictEqual(searchInput.focused, false);
+
+        const evFocus = keydown('/');
+        assert.strictEqual(searchInput.focused, true);
+        assert.strictEqual(document.activeElement, searchInput);
+        assert.strictEqual(evFocus.defaultPrevented, true);
+
+        // Typing inside search updates filter, Escape clears and blurs
+        ruleSelect.value = 'all';
+        ruleSelect.dispatch('change');
+        searchInput.value = 'huono';
+        searchInput.dispatch('input');
+        assert.deepStrictEqual(visibleIds(), ['4']);
+        const evEsc = searchInput.dispatch('keydown', {{ key: 'Escape' }});
+        assert.strictEqual(searchInput.value, '');
+        assert.strictEqual(searchInput.focused, false);
+        assert.strictEqual(evEsc.defaultPrevented, true);
+        assert.deepStrictEqual(visibleIds(), ['1', '2', '3', '4']);
+        assert.deepStrictEqual(litMarkIds(), ['1', '2', '3', '4']);
+
+        console.log('OK');
+        """
+    )
+
+    run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
+    assert run.returncode == 0, f'Filter/search JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
     assert run.stdout.strip() == 'OK'
