@@ -265,3 +265,69 @@ merkitty erikseen eikä niitä pidä tulkita uusina mittauksina.
   automaattilataus käyttäjän artefaktiin on kielletty kunnes jakeluasema
   on selvitetty. parser_tier käyttää download_method=None: mallia ei
   koskaan haeta hiljaa; puuttuessa selkeä suomenkielinen virhe.
+
+## Aidot kirjoitusvirheet: Wikipedian kielikorjaukset (2026-12-31)
+
+Ensimmäinen mittaus ihmisten tekemillä, aidoilla virheillä (DaLA on synteettinen).
+Koodi: commit `850dc28` (`main` 49b6cc1 + arviointiskriptit). Libvoikko 4.3.3, macOS.
+
+**Aineisto** (`eval/wikiedits.py`): fi.wikipedian muokkaukset 1.–31.12.2026, joiden
+yhteenveto kertoo kielikorjauksesta (926 muokkausta). 879 lauseparia, 227 hylätty
+sisältömuutoksina. CC BY-SA 4.0; ei tallenneta repoon, tietueissa artikkeli ja versio.
+SHA-256 `a3ade1b946a47c3bae3e7dbd2355268b5d488236dde35e28d3a4e63a660f0793`.
+Viimeaikaisten muutosten loki ulottuu vain noin 30 päivään, joten uusi ajo tuottaa eri aineiston.
+
+**Jako** artikkeleittain: dev 251, test 628 lausetta. Poimintaheuristiikat tarkistettiin
+vain dev-osalla. Test ajettiin kerran, eikä sääntöjä ole viritetty kummallakaan osalla.
+
+**Test, 628 lausetta / 403 artikkelia / 728 korjausta** (kynnys `style`, info pois;
+suluissa 95 %:n väli, bootstrap artikkeleittain):
+
+| moodi | mitta | tarkkuus | saanti | F0.5 |
+| --- | --- | --- | --- | --- |
+| omat säännöt | havainto | 67,1 % [57,0–76,7] | 19,9 % [14,5–25,1] | 45,5 % [37,0–52,7] |
+| omat säännöt | korjaus | 62,5 % [52,2–71,6] | 17,9 % [13,1–22,4] | 41,7 % [33,8–48,2] |
+| Voikko | havainto | 53,1 % [47,8–58,6] | 35,7 % [31,2–41,0] | 48,4 % [43,6–53,3] |
+| Voikko | korjaus | 46,0 % [41,1–51,5] | 25,8 % [21,9–30,5] | 39,8 % [35,3–44,6] |
+| yhdessä | havainto | 57,0 % [52,5–61,3] | 53,6 % [48,5–59,0] | 56,3 % [52,2–60,3] |
+| yhdessä | korjaus | 51,7 % [47,2–56,5] | 43,4 % [39,1–48,2] | 49,8 % [45,6–54,1] |
+
+Korjaus = ensimmäinen ehdotus tuottaa täsmälleen ihmisen korjauksen.
+
+| luokka (yhdessä) | n | havaittu | korjattu |
+| --- | --- | --- | --- |
+| spelling (Voikko ei tunne sanaa) | 286 | 212 | 168 |
+| punct | 175 | 103 | 88 |
+| comma | 136 | 58 | 50 |
+| form (virhe on olemassa oleva sana) | 78 | 2 | 0 |
+| compound | 27 | 7 | 3 |
+| case | 24 | 7 | 7 |
+| repeat | 2 | 1 | 0 |
+
+Ylikorjaus (jo korjatut lauseet, joihin tarjotaan yhä korvausta): omat säännöt 7,3 %,
+Voikko 23,4 %, yhdessä 28,7 %. Suurimmat lähteet: SPELL 130, VOIKKO_GC 120,
+TYPO_QUOTE_MARK 39 ehdotusta.
+
+**Tulkinnan rajat**
+- Tarkkuus on alaraja ja ylikorjaus yläraja: muokkaaja korjasi usein vain osan virheistä,
+  ja muiden aitojen virheiden liputus lasketaan tässä vääräksi.
+- Hopeataso: ei riippumatonta annotointia. Mukana on yhä makuasioita (esim. viive/viipe).
+- Sanojen lisäykset, poistot ja aikamuodon vaihdot on karsittu pois, joten niiden saantia ei
+  mitata. Virheet ovat sellaisia, jotka Wikipedian muokkaajat huomaavat ja nimeävät.
+- Lukuja ei voi verrata FinnGEC-julkaisuun: eri virheet, eri kirjoittajat, eri pisteytys.
+- Sääntöjen vääriä hälytyksiä on aiemmin karsittu Wikipedia-artikkeleilla
+  (`scripts/wiki_sweep.py`), joten tekstilaji on säännöille tuttu.
+
+**Mitä dev-osa kertoo seuraavista töistä** (ei test-osaan perustuvaa)
+- 38/132 kirjoitusvirheestä näkyy vain info-tasolla (`SPELL_UNKNOWN`), useimmiten siksi, että
+  sana alkaa isolla: `Sielllä`, `Itävalllan`, `Kirjailja`. Kolme samaa kirjainta peräkkäin
+  on yleinen ja helposti tunnistettava osajoukko.
+- Voikko hyväksyy olemassa olevana sanana muodot kuten `MM-kilpaluissa` (po. `MM-kilpailuissa`).
+- `PUNCT_COMMA_RINNASTUS` luulee pronominia `sillä` konjunktioksi ("lisäksi sillä oli myös...").
+
+## Korjaus savutestin lukuihin (2026-12-31)
+
+`eval/evaluate.py` ei laskenut `warning`-tason osumia vääriin hälytyksiin, vaikka 47 sääntöä
+81:stä on sitä tasoa. Aiemmat "0 väärää hälytystä / 41" -luvut koskevat siis vain error- ja
+style-tasoa. Nyt lasketaan kaikki paitsi info: 3 osumaa / 41 lausetta. Kaikki kolme ovat
+"puhtaan" joukon omia puutteita (suorat lainausmerkit; "Hän sanoi ettei tule." ilman pilkkua).
