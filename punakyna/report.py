@@ -834,6 +834,7 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
   <span><strong>Sanat:</strong> {st['words']}</span>
   <span><strong>Virkkeet:</strong> {st['sentences']}</span>
   <span><strong>Keskim.:</strong> {st['avg_words_per_sentence']} sanaa/virke</span>
+  <span><strong>Pitkät virkkeet (&gt;15):</strong> {st['long_sentences_gt15']} ({st['long_sentence_pct_gt15']} %) · <strong>&gt;22:</strong> {st['long_sentences_gt22']}</span>
   <span><strong>Sanasto:</strong> {st['unique_words']} uniikkia ({ttr_pct} %)</span>
   <span><strong>Pitkät (&gt;12):</strong> {st['long_word_pct_gt12']} %</span>
   <span><strong>LIX:</strong> {st['lix']}</span>

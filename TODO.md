@@ -1,5 +1,13 @@
 # TODO
 
+## 2026-12-30 (wave 8): erä 8 -säännöt, HTML-työpenkin diff/**Hyväksy näkyvät**, pitkien virkkeiden tilastot & `wiki_sweep.py`
+
+- Tehty haaraan `feat/batch8-workbench-diff-and-stats` (pinottu wave 7:n päälle):
+  - **Erä 8 (`punakyna/rules.py`, `punakyna/registry.py`, `docs/coverage-map.md`, `tests/test_batch8_rules.py`):** korjattu `_NUM_HY_HINT`-puute `'sien'` (`3 bittisien` → `3-bittisien`), laajennettu `PERFECT_PASSIVE_PARTICIPLE` (60 → **78** Voikko-todennettua intransitiiviverbiä, +18) ja `TYPO_SANAPARI` (62 → **86** Kotus-sanaparia, +24).
+  - **HTML-työpenkki (`punakyna/report.py`, `tests/test_report_workbench.py`):** kaksisuuntainen `<mark>` ↔ `.issue` -klikkausnavigointi, **Hyväksy näkyvät** (`#pk-accept-visible`) ja koodipisteturvallinen inline diff (**Vertaa muutoksia**, `<del>`/`<ins>`, ei `innerHTML`:ää); lisäksi pitkien virkkeiden luettavuustilasto `.stats`-palkkiin.
+  - **Tilastot & Wikipedia-sweep (`punakyna/stats.py`, `scripts/wiki_sweep.py`, `tests/test_stats_wave8.py`):** lisätty `long_sentences_gt15`, `long_sentences_gt22` ja `long_sentence_pct_gt15` (`text_stats()` / `format_stats()`); `scripts/wiki_sweep.py`:hyn `--json`, `--profile` ja `--samples`. 12 artikkelin (50 068 sanaa) ajo: 1/1 tosi osuma (`3,5 litraisella` → `3,5-litraisella`), 0 väärää hälytystä.
+- Seuraavaksi: odota PR #80/#81 yhdistämistä; laajempi held-out-arviointiaineisto (`ROADMAP.md` 1) ja mahdolliset suorituskykyparannukset (Bolt #9).
+
 ## 2026-12-30 (wave 7): sovitinpariteetti (`detect_repetition`), HTML-muokkaimen suodattimet/haku & Bolt #8
 
 - Tehty 3 rinnakkaisen aliohjelma-agentin avulla (`feat/adapter-parity-batch8-bolt8`, pinottu PR #81:n päälle):

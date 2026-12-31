@@ -1303,3 +1303,38 @@ def test_bidirectional_mark_click_accept_visible_and_diff_js():
     run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
     assert run.returncode == 0, f'New UX JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
     assert run.stdout.strip() == 'OK'
+
+
+def test_stats_long_sentence_readability_chip():
+    def _extract_stats_html(doc_text):
+        html_out = render_html_report(doc_text, [], title='Tilastot')
+        m = re.search(r'<div class="stats">(.*?)</div>', html_out, re.S)
+        assert m is not None, 'Missing <div class="stats"> block'
+        return m.group(1)
+
+    # Empty and short documents report 0 (0.0 %) and >22: 0
+    for sample in ('', 'Lyhyt virke.'):
+        stats_html = _extract_stats_html(sample)
+        assert (
+            '<span><strong>Pitkät virkkeet (&gt;15):</strong> 0 (0.0 %)'
+            ' · <strong>&gt;22:</strong> 0</span>'
+        ) in stats_html
+
+    # Exact counts: 5-word, 16-word (>15), and 23-word (>15 and >22) sentences
+    sent_5 = ' '.join(['sana'] * 5) + '.'
+    sent_16 = ' '.join(['sana'] * 16) + '.'
+    sent_23 = ' '.join(['sana'] * 23) + '.'
+    stats_html = _extract_stats_html(f'{sent_5} {sent_16} {sent_23}')
+    assert (
+        '<span><strong>Pitkät virkkeet (&gt;15):</strong> 2 (66.7 %)'
+        ' · <strong>&gt;22:</strong> 1</span>'
+    ) in stats_html
+
+    # Boundary values: 15 words is not >15; 22 words is >15 but not >22
+    sent_15 = ' '.join(['sana'] * 15) + '.'
+    sent_22 = ' '.join(['sana'] * 22) + '.'
+    boundary_html = _extract_stats_html(f'{sent_15} {sent_22}')
+    assert (
+        '<span><strong>Pitkät virkkeet (&gt;15):</strong> 1 (50.0 %)'
+        ' · <strong>&gt;22:</strong> 0</span>'
+    ) in boundary_html
