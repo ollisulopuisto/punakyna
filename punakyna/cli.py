@@ -6,7 +6,14 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from .pipeline import apply_fixes, check_text, suggestions_as_dicts, unified_diff_fixes
+from .pipeline import (
+    _merge_spans,
+    _overlaps_any,
+    apply_fixes,
+    check_text,
+    suggestions_as_dicts,
+    unified_diff_fixes,
+)
 from .stats import format_stats, text_stats
 
 _SEV_RANK = {'info': 0, 'style': 1, 'warning': 2, 'error': 3}
@@ -155,6 +162,14 @@ def build_parser():
     p.add_argument('--no-default-token', action='store_true',
                    help='poista vanha jaettu perus-tunnus käytöstä (vain rekisteröidyt sovellustunnukset)')
     p.add_argument('--no-spelling', action='store_true', help='vain saannot')
+    p.add_argument('--no-suggest', action='store_true',
+                   help='ohita voikko.suggest()-korjausehdotukset (SPELL säilyy, nopeampi)')
+    p.add_argument('--kotus', action='store_true',
+                   help='valinnainen Kotus-yhdyssanatarkistin (COMPOUND_KOTUS_APART; CC BY 4.0, ulkoinen hakemisto)')
+    p.add_argument('--kotus-splits', action='store_true',
+                   help='ota käyttöön myös erilleen kirjoitettujen yhdyssanojen prototyyppi (COMPOUND_KOTUS_JOIN; sisältää --kotus)')
+    p.add_argument('--kotus-dir', default=None, metavar='DIR',
+                   help='Kotus-hakemiston polku (oletus: $PUNAKYNA_DATA/kotus tai ~/.cache/punakyna/kotus)')
     p.add_argument('--prefer-active', action='store_true', help='valinnainen tyylivinkki: tuo tekijä näkyviin')
     p.add_argument('--officialese', action='store_true', help='valinnainen tyylivinkki: huomauta raskaista virkakielen rakenteista')
     p.add_argument('--detect-repetition', action='store_true',
@@ -306,6 +321,15 @@ def main(argv=None):
         except (OSError, UnicodeDecodeError) as exc:
             print(f'Virhe: sanalistaa "{args.wordlist}" ei voitu lukea: {exc}', file=sys.stderr)
             return 2
+    kotus_lex = None
+    check_compounds_kotus = None
+    if args.kotus or args.kotus_splits:
+        from .kotus import check_compounds_kotus, load_kotus_index
+        try:
+            kotus_lex = load_kotus_index(args.kotus_dir)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            print(f'Virhe: {exc}', file=sys.stderr)
+            return 2
     loaded = []
     for target in targets:
         try:
@@ -322,6 +346,7 @@ def main(argv=None):
             return 2
         loaded.append((target, text))
     fail_rank = _SEV_RANK[args.fail_on] if args.fail_on else None
+    min_rank = _SEV_RANK[args.min_severity] if args.min_severity else -1
     should_fail = False
     max_issues = args.max_issues
     total_found = 0
@@ -339,12 +364,31 @@ def main(argv=None):
         suggs = check_text(check_input, use_rules=not args.no_rules,
                            use_parser=args.parser,
                            use_spelling=not args.no_spelling,
+                           use_suggest=not args.no_suggest,
                            style_profile=style,
                            ignore_words=ignore_words or None,
                            ignore_rules=ignore_rules,
                            min_severity=args.min_severity)
         if md_spans:
             suggs = filter_masked_suggestions(suggs, md_spans)
+        if kotus_lex is not None:
+            kotus_suggs = check_compounds_kotus(
+                check_input, kotus_lex, include_splits=args.kotus_splits
+            )
+            if md_spans:
+                kotus_suggs = filter_masked_suggestions(kotus_suggs, md_spans)
+            if ignore_rules or min_rank >= 0:
+                kotus_suggs = [
+                    s for s in kotus_suggs
+                    if (not ignore_rules or s.rule not in ignore_rules)
+                    and _SEV_RANK.get(s.severity, 0) >= min_rank
+                ]
+            if kotus_suggs:
+                merged = _merge_spans(suggs) if suggs else ((), ())
+                added = [s for s in kotus_suggs if not _overlaps_any(s.start, s.end, merged)]
+                if added:
+                    suggs.extend(added)
+                    suggs.sort(key=lambda s: (s.start, s.rule))
         if only_rules is not None:
             suggs = [s for s in suggs if s.rule in only_rules]
         if fail_rank is not None and any(_SEV_RANK.get(s.severity, 0) >= fail_rank for s in suggs):

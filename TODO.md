@@ -1,5 +1,14 @@
 # TODO
 
+## 2026-12-31 (PR #90): `--kotus`/`--no-suggest`, kielteiset alistuskonjunktiot & `PunakynaSpellServer.swift`
+
+- Tehty haaraan `feat/kotus-cli-nosuggest-and-syntax` (pinottu PR #89:n päälle):
+  - **CLI/API/client (`punakyna/cli.py`, `punakyna/api.py`, `punakyna/client.py`, `tests/test_kotus_cli_and_nosuggest.py`):** `--kotus`, `--kotus-splits`, `--kotus-dir`, `--no-suggest` sekä validoitu API/client `use_suggest`.
+  - **Roadmap #4 pilkkulaajennukset (`punakyna/rules.py`, `tests/test_comma_wave12.py`):** +30 yksiselitteistä kielteistä alistuskonjunktiota (`ettei`/`jottei`/`vaikkei`/`koskei`/`ellei`/`jollei`), +4 homografiasuojattua `kosken`-muotoa (`_is_koskei_conneg()`), +2 relatiivipronominimuotoa (`jona`, `joksi`). Wikipedia-sweep (50 068 sanaa): 0 väärää hälytystä uusista muodoista.
+  - **`PunakynaSpellServer.swift` (`tests/test_macos_spellserver.py`):** oikea loopback-HTTP-asiakas, `OffsetMap` (UTF-16 ↔ Unicode scalar), `TokenStore` (`0o600`/`O_NOFOLLOW`), ohjausesto ja oikeat `NSSpellServerDelegate`-metodit (Swift 6.1.2 `-warnings-as-errors` läpi, 11 live-testiä läpi).
+  - Korjattu `tests/test_repetition_style.py`: `>= 79` / `>= 75`.
+- Seuraavaksi: käyttäjä voi yhdistää PR-pinon (#80–#90) ja testata macOS-osat (allekirjoitus/notarisointi, Spelling-paneeli, selainlaajennoksen asennus) myöhemmin.
+
 ## 2026-12-31 (Roadmap #3): Kotus *Nykysuomen sanalista 2024* (CC BY 4.0) -tuonti & yhdyssanaprototyyppi
 
 - Tehty haaraan `feat/kotus-compound-prototype` (pinottu PR #88:n päälle; ei kolmannen osapuolen dataa repoon):

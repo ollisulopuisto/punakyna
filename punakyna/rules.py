@@ -135,10 +135,19 @@ _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olett
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
 _PERFECT_ADV = _fs('jo vasta juuri aina myös vielä sitten koskaan kyllä eilen tänään vihdoin viimein äsken')
 _TU_CLITICS = ('kaan', 'kään', 'kin', 'han', 'hän', 'ko', 'kö', 'pa', 'pä')
-_SUBORD = _fs('että jotta koska kun kunnes jos vaikka jollei ellei kunhan mikäli joskin')
+_SUBORD = _fs('että jotta koska kun kunnes jos vaikka jollei ellei kunhan mikäli joskin '
+               'ettei etten ettet ettemme ettette etteivät '
+               'jottei jotten jottet jottemme jottette jotteivät '
+               'koskei koskeivät '
+               'vaikkei vaikken vaikket vaikkemme vaikkette vaikkeivät '
+               'ellen ellet ellemme ellette elleivät '
+               'jollen jollet jollemme jollette jolleivät')
+_SUBORD_KOSKEI_AMB = _fs('kosken kosket koskemme koskette')
+_SUBORD_CHECK = _SUBORD | _SUBORD_KOSKEI_AMB
+_KOSKEI_SUBJ = _fs('minä sinä me te meidän teidän')
 _SUBORD_SKIP = _SUBORD | _fs('mutta vaan ja tai vai sekä eli kuin etenkin varsinkin erityisesti erityisen nimenomaan juuri vasta heti myös paitsi vain mitä entä')
 _VAIKKA_SKIP = _fs('mitä mikä kuinka miten vaan vielä')
-_REL_PLAIN = _fs('jonka jota jolle jolta jolla josta johon jossa jonne jotka joiden joita joille joilta joilla joista joihin joissa joina joiksi minkä mitä mille miltä millä mistä mihin missä minne mitkä')
+_REL_PLAIN = _fs('jonka jota jolle jolta jolla josta johon jossa jona joksi jonne jotka joiden joita joille joilta joilla joista joihin joissa joina joiksi minkä mitä mille miltä millä mistä mihin missä minne mitkä')
 _REL_QUANT = _fs('joka mikä')
 _REL_ALL = _REL_PLAIN | _REL_QUANT
 _REL_SKIP = _fs('ja tai vai että mutta vaan sekä eli mitä entä mikä joka')
@@ -1150,12 +1159,25 @@ def check_typography(sent_text, offset, clock=False):
 
 # --- Pilkkusäännöt ---
 
+def _is_koskei_conneg(c, idx):
+    if idx >= len(c.words):
+        return False
+    an = c.an(idx)
+    if any(a.get('NEGATIVE') in ('true', 'both', True) for a in an):
+        return True
+    if any(a.get('PARTICIPLE') in ('past_active', 'past_passive') and a.get('SIJAMUOTO') == 'nimento' for a in an):
+        return idx + 1 >= len(c.words) or not any(a.get('CLASS') == 'nimisana' and a.get('SIJAMUOTO') == 'nimento' for a in c.an(idx + 1))
+    return False
+
+
 def _r_comma_subord(c):
     for i in range(2, len(c.words)):
         low = c.low[i]
-        if low not in _SUBORD or c.words[i].text[:1].isupper() or not c.empty[i - 1] or c.low[i - 1] in _SUBORD_SKIP:
+        if low not in _SUBORD_CHECK or c.words[i].text[:1].isupper() or not c.empty[i - 1] or c.low[i - 1] in _SUBORD_SKIP:
             continue
         if (low == 'että' and 'sekä' in c.low[max(0, i - 6):i]) or (low == 'vaikka' and i + 1 < len(c.words) and c.low[i + 1] in _VAIKKA_SKIP):
+            continue
+        if low in _SUBORD_KOSKEI_AMB and (c.low[i - 1] in _KOSKEI_SUBJ or not _is_koskei_conneg(c, i + 1)):
             continue
         t = c.words[i].text
         c.add(c.gap_start(i), c.words[i].end, f'Alistuskonjunktiolla "{t}" alkava sivulause erotetaan päälauseesta pilkulla (", {t}").', [', ' + t], rule='PUNCT_COMMA_SUBORD')
@@ -1483,7 +1505,7 @@ def run_rules(sent_text, offset, tokens, voikko, cache, before=''):
     _r_attr_agreement(c)
     if 'mutta' in w or 'vaan' in w:
         _r_comma_mutta_vaan(c)
-    if n >= 3 and (w & _SUBORD):
+    if n >= 3 and (w & _SUBORD_CHECK):
         _r_comma_subord(c)
     if w & _REL_ALL:
         _r_comma_relative(c)

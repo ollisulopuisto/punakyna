@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **PR #90: `--kotus`/`--no-suggest` CLI & API wiring, Roadmap #4 negated subordinate commas, and `PunakynaSpellServer.swift` loopback client:**
+  - **CLI/API/client wiring (`punakyna/cli.py`, `punakyna/api.py`, `punakyna/client.py`, `docs/cli-and-api.md`, `tests/test_kotus_cli_and_nosuggest.py`):**
+    Added opt-in `--kotus`, `--kotus-splits`, `--kotus-dir DIR` (loads once per
+    run, exit `2` on missing/corrupt index, respects Markdown masking and span
+    dedup), `--no-suggest` (`use_suggest=False`), and validated API/client
+    `use_suggest` bool (`400` on invalid value; omitted when `True` in client).
+  - **Roadmap #4 comma expansions (`punakyna/rules.py`, `tests/test_comma_wave12.py`):**
+    Added 30 unambiguous negated subordinate conjunctions (`ettei`/`jottei`/`vaikkei`/`koskei`/`elleivät`/`jolleivät`
+    paradigms) to `_SUBORD`, 4 homograph-guarded forms (`kosken`/`kosket`/`koskemme`/`koskette`)
+    in `_SUBORD_KOSKEI_AMB` with `_is_koskei_conneg()`, and `jona`/`joksi` to
+    `_REL_PLAIN`. Wikipedia sweep (12 articles / 50,068 words): 0 false
+    positives from any new form.
+  - **macOS `Punakyna.service` loopback client (`adapters/macos/Punakyna.service/PunakynaSpellServer.swift`, `README.md`, `tests/test_macos_spellserver.py`):**
+    Replaced `TODO(Mac)` stubs with `OffsetMap` (O(n) UTF-16 `NSRange` ↔
+    Unicode scalar conversion), `TokenStore` (`lstat` + `O_NOFOLLOW` + `fstat`,
+    exact `0o600`, min len 32), `LoopbackClient` (strict `127.0.0.1`, ephemeral
+    session, no proxies/cookies, 2.0 s timeout, 4 MiB cap, redirect blocker),
+    and real `findMisspelledWordIn` / `suggestGuessesForWord` / `checkGrammarIn`
+    delegate methods. Passes Swift 6.1.2 `-warnings-as-errors` and 11 live
+    loopback/offset/security pytest tests.
+  - **Test fix (`tests/test_repetition_style.py`):** Changed hardcoded `== 79` /
+    `== 75` assertions to `>= 79` / `>= 75` (matching `test_batch7_rules.py`).
+
 - **Roadmap #3: CC BY 4.0 Kotus *Nykysuomen sanalista* external importer & compound-error prototype:**
   - **`punakyna/kotus.py`, `scripts/import_kotus.py`, `tests/test_kotus_compounds.py`:**
     External-only importer for `https://kaino.kotus.fi/lataa/nykysuomensanalista2024.txt`
