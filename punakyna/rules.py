@@ -135,6 +135,14 @@ _INTRANSITIVE_NUT = {
     'halvaantua': ('halvaantunut', 'halvaantuneet'), 'lamaantua': ('lamaantunut', 'lamaantuneet'), 'kuihtua': ('kuihtunut', 'kuihtuneet'),
     'lakastua': ('lakastunut', 'lakastuneet'), 'kovettua': ('kovettunut', 'kovettuneet'), 'taantua': ('taantunut', 'taantuneet'),
     'kehittyä': ('kehittynyt', 'kehittyneet'), 'vakiintua': ('vakiintunut', 'vakiintuneet'),
+    'perehtyä': ('perehtynyt', 'perehtyneet'), 'sopeutua': ('sopeutunut', 'sopeutuneet'),
+    'uppoutua': ('uppoutunut', 'uppoutuneet'), 'kotoutua': ('kotoutunut', 'kotoutuneet'),
+    'hämmästyä': ('hämmästynyt', 'hämmästyneet'), 'järkyttyä': ('järkyttynyt', 'järkyttyneet'),
+    'pettyä': ('pettynyt', 'pettyneet'), 'raivostua': ('raivostunut', 'raivostuneet'),
+    'ystävystyä': ('ystävystynyt', 'ystävystyneet'), 'turhautua': ('turhautunut', 'turhautuneet'),
+    'rohkaistua': ('rohkaistunut', 'rohkaistuneet'), 'tukehtua': ('tukehtunut', 'tukehtuneet'),
+    'syrjäytyä': ('syrjäytynyt', 'syrjäytyneet'), 'tyyntyä': ('tyyntynyt', 'tyyntyneet'),
+    'jähmettyä': ('jähmettynyt', 'jähmettyneet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
@@ -223,6 +231,29 @@ _SANAPARI_APART = {
     'kroatiankieli': 'kroatian kieli', 'serbiankieli': 'serbian kieli', 'romaniankieli': 'romanian kieli',
     'persiankieli': 'persian kieli', 'thainkieli': 'thain kieli', 'vietnaminkieli': 'vietnamin kieli',
     'latviankieli': 'latvian kieli', 'liettuankieli': 'liettuan kieli', 'iirinkieli': 'iirin kieli',
+    'abhaasinkieli': 'abhaasin kieli', 'albaniankieli': 'albanian kieli',
+    'azerbaidžaninkieli': 'azerbaidžanin kieli', 'azerinkieli': 'azerin kieli',
+    'bosniankieli': 'bosnian kieli', 'farsinkieli': 'farsin kieli',
+    'flaaminkieli': 'flaamin kieli', 'fäärinkieli': 'fäärin kieli',
+    'gaelinkieli': 'gaelin kieli', 'hantinkieli': 'hantin kieli',
+    'jakuutinkieli': 'jakuutin kieli', 'kalmukinkieli': 'kalmukin kieli',
+    'karjalankieli': 'karjalan kieli', 'koltankieli': 'koltan kieli',
+    'kominkieli': 'komin kieli', 'kveeninkieli': 'kveenin kieli',
+    'kymrinkieli': 'kymrin kieli', 'liivinkieli': 'liivin kieli',
+    'makedoniankieli': 'makedonian kieli', 'malaijinkieli': 'malaijin kieli',
+    'mansinkieli': 'mansin kieli', 'maorinkieli': 'maorin kieli',
+    'mongolinkieli': 'mongolin kieli', 'mordvankieli': 'mordvan kieli',
+    'nenetsinkieli': 'nenetsin kieli', 'osmaninkieli': 'osmanin kieli',
+    'retoromaaninkieli': 'retoromaanin kieli', 'romaninkieli': 'romanin kieli',
+    'ruteeninkieli': 'ruteenin kieli', 'slovakinkieli': 'slovakin kieli',
+    'sloveeninkieli': 'sloveenin kieli', 'somalinkieli': 'somalin kieli',
+    'sumerinkieli': 'sumerin kieli', 'swahilinkieli': 'swahilin kieli',
+    'tamilinkieli': 'tamilin kieli', 'tataarinkieli': 'tataarin kieli',
+    'tiibetinkieli': 'tiibetin kieli', 'tšetšeeninkieli': 'tšetšeenin kieli',
+    'udmurtinkieli': 'udmurtin kieli', 'uiguurinkieli': 'uiguurin kieli',
+    'urdunkieli': 'urdun kieli', 'uzbekinkieli': 'uzbekin kieli',
+    'valkovenäjänkieli': 'valkovenäjän kieli', 'vatjankieli': 'vatjan kieli',
+    'vepsänkieli': 'vepsän kieli',
 }
 _SANAPARI_APART_FULL = {
     **_SANAPARI_APART,
@@ -231,7 +262,7 @@ _SANAPARI_APART_FULL = {
 _SANAPARI_JOIN = {
     ('jälki', 'käteen'): 'jälkikäteen', ('poikki', 'päin'): 'poikkipäin', ('poikki', 'puolin'): 'poikkipuolin',
     ('poikki', 'teloin'): 'poikkiteloin', ('yli', 'päänsä'): 'ylipäänsä',
-    ('etu', 'käteen'): 'etukäteen', ('yli', 'päätään'): 'ylipäätään', ('yli', 'päätänsä'): 'ylipäätänsä',
+    ('etu', 'käteen'): 'etukäteen', ('yli', 'päätänsä'): 'ylipäätänsä',
     ('ohi', 'mennen'): 'ohimennen', ('sivu', 'mennen'): 'sivumennen', ('liki', 'pitäen'): 'likipitäen',
     ('ylös', 'alaisin'): 'ylösalaisin', ('myötä', 'päivään'): 'myötäpäivään', ('etu', 'perin'): 'etuperin',
     ('pää', 'osin'): 'pääosin', ('pää', 'piirteittäin'): 'pääpiirteittäin', ('pää', 'sääntöisesti'): 'pääsääntöisesti',
@@ -242,12 +273,27 @@ _TO_KUN = _fs('heti silloin sitten asti jälkeen kerran')
 _PLEONASM = (
     (('kuten', 'esimerkiksi'), 'Toisteinen ilmaus: käytä joko "kuten" tai "esimerkiksi".'),
     (('kuten', 'esim'), 'Toisteinen ilmaus: käytä joko "kuten" tai "esim.".'),
+    (('kuten', 'mm'), 'Toisteinen ilmaus: käytä joko "kuten" tai "mm.".'),
+    (('kuten', 'muun', 'muassa'), 'Toisteinen ilmaus: käytä joko "kuten" tai "muun muassa".'),
+    (('esimerkiksi', 'mm'), 'Toisteinen ilmaus: käytä joko "esimerkiksi" tai "mm.".'),
+    (('esimerkiksi', 'muun', 'muassa'), 'Toisteinen ilmaus: käytä joko "esimerkiksi" tai "muun muassa".'),
+    (('esimerkiksi', 'kuten'), 'Toisteinen ilmaus: käytä joko "esimerkiksi" tai "kuten".'),
     (('muun', 'muassa', 'mm'), 'Toisteinen ilmaus: käytä joko "muun muassa" tai "mm.".'),
     (('siksi', 'koska'), 'Toisteinen ilmaus: käytä "siksi, että" tai pelkkää "koska".'),
+    (('sen', 'takia', 'koska'), 'Toisteinen ilmaus: käytä "sen takia, että" tai pelkkää "koska".'),
+    (('sen', 'vuoksi', 'koska'), 'Toisteinen ilmaus: käytä "sen vuoksi, että" tai pelkkää "koska".'),
+    (('sen', 'tähden', 'koska'), 'Toisteinen ilmaus: käytä "sen tähden, että" tai pelkkää "koska".'),
     (('siinä', 'tapauksessa', 'jos'), 'Toisteinen ilmaus: käytä "siinä tapauksessa, että" tai pelkkää "jos".'),
     (('siitä', 'huolimatta', 'vaikka'), 'Toisteinen ilmaus: käytä "siitä huolimatta, että" tai pelkkää "vaikka".'),
+    (('yhteinen', 'yhteistyö'), 'Toisteinen ilmaus: yhteistyö on luonteeltaan yhteistä; pelkkä "yhteistyö" riittää.'),
+    (('yhteinen', 'yhteisymmärrys'), 'Toisteinen ilmaus: yhteisymmärrys on luonteeltaan yhteistä; pelkkä "yhteisymmärrys" riittää.'),
+    (('iäkäs', 'vanhus'), 'Toisteinen ilmaus: vanhus on jo määritelmän mukaan iäkäs; pelkkä "vanhus" riittää.'),
+    (('lopullinen', 'päätepiste'), 'Toisteinen ilmaus: päätepiste on jo lopullinen; pelkkä "päätepiste" riittää.'),
+    (('etukäteen', 'ennakkoon'), 'Toisteinen ilmaus: käytä joko "etukäteen" tai "ennakkoon".'),
+    (('sähköinen', 'e-kirja'), 'Toisteinen ilmaus: e-kirja on jo sähköinen; pelkkä "e-kirja" riittää.'),
+    (('langaton', 'wlan'), 'Toisteinen ilmaus: WLAN on jo langaton; pelkkä "WLAN" riittää.'),
 )
-_PLEONASM_TRIG = _fs('kuten muun siksi siinä siitä')
+_PLEONASM_TRIG = _fs('kuten muun siksi siinä siitä sen esimerkiksi yhteinen iäkäs lopullinen etukäteen sähköinen langaton')
 _JOHTO_VERBS = 'sanoi|sanoo|kysyi|kysyy|vastasi|vastaa|totesi|toteaa|kertoi|kertoo|huomautti|huomauttaa|lisäsi|lisää|jatkoi|jatkaa|kommentoi|selitti|selittää|väitti|väittää|ilmoitti|ilmoittaa|tiedotti|kirjoitti|kirjoittaa|huudahti|lausahti|toisti|myönsi|myöntää|väiteli|arveli|arvioi|paalutti|pahoitteli|kiitti'
 _DEC_UNITS = r'(?:[\u00a0 ]?%|[\u00a0 ]?°[CF]|[\u00a0 ](?:kg|g|km|m|cm|mm|l|dl|cl|€|\$|£|euroa|prosenttia|prosenttiyksikköä|metriä|kilometriä|kiloa|grammaa|litraa|senttiä|astetta|vuotta|kuukautta|tuntia))'
 _ABBR_SET = _fs('esim jne tms yms huom ks vrt')

@@ -7,8 +7,8 @@ import unicodedata
 from pathlib import Path
 
 from .pipeline import (
-    _merge_spans,
-    _overlaps_any,
+    merge_suggestion_spans,
+    overlaps_any,
     apply_fixes,
     check_text,
     suggestions_as_dicts,
@@ -377,6 +377,13 @@ def main(argv=None):
             )
             if md_spans:
                 kotus_suggs = filter_masked_suggestions(kotus_suggs, md_spans)
+            if ignore_words:
+                iw_lower = {w.strip().lower() for w in ignore_words if w and w.strip()}
+                if iw_lower:
+                    kotus_suggs = [
+                        s for s in kotus_suggs
+                        if check_input[s.start:s.end].lower() not in iw_lower
+                    ]
             if ignore_rules or min_rank >= 0:
                 kotus_suggs = [
                     s for s in kotus_suggs
@@ -384,8 +391,8 @@ def main(argv=None):
                     and _SEV_RANK.get(s.severity, 0) >= min_rank
                 ]
             if kotus_suggs:
-                merged = _merge_spans(suggs) if suggs else ((), ())
-                added = [s for s in kotus_suggs if not _overlaps_any(s.start, s.end, merged)]
+                merged = merge_suggestion_spans(suggs) if suggs else ((), ())
+                added = [s for s in kotus_suggs if not overlaps_any(s.start, s.end, merged)]
                 if added:
                     suggs.extend(added)
                     suggs.sort(key=lambda s: (s.start, s.rule))

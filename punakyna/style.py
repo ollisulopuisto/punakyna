@@ -94,6 +94,22 @@ _SUORITTAA_VERB = {
     'peruutus': 'perua', 'peruutuksen': 'perua',
     'testaus': 'testata', 'testauksen': 'testata',
     'valmistelu': 'valmistella', 'valmistelun': 'valmistella',
+    'kuljetus': 'kuljettaa', 'kuljetuksen': 'kuljettaa',
+    'purku': 'purkaa', 'purun': 'purkaa',
+    'säilytys': 'säilyttää', 'säilytyksen': 'säilyttää',
+    'seulonta': 'seuloa', 'seulonnan': 'seuloa',
+    'haastattelu': 'haastatella', 'haastattelun': 'haastatella',
+    'tunnistus': 'tunnistaa', 'tunnistuksen': 'tunnistaa',
+    'varmistus': 'varmistaa', 'varmistuksen': 'varmistaa',
+    'oikaisu': 'oikaista', 'oikaisun': 'oikaista',
+    'jakelu': 'jakaa', 'jakelun': 'jakaa',
+    'tilastointi': 'tilastoida', 'tilastoinnin': 'tilastoida',
+    'arkistointi': 'arkistoida', 'arkistoinnin': 'arkistoida',
+    'analysointi': 'analysoida', 'analysoinnin': 'analysoida',
+    'hyväksyntä': 'hyväksyä', 'hyväksynnän': 'hyväksyä',
+    'puhdistus': 'puhdistaa', 'puhdistuksen': 'puhdistaa',
+    'tallennus': 'tallentaa', 'tallennuksen': 'tallentaa',
+    'tarkennus': 'tarkentaa', 'tarkennuksen': 'tarkentaa',
 }
 _LIGHT_VERB_NOUN = {
     ('tehdä', 'päätös'): 'päättää', ('tehdä', 'päätöksen'): 'päättää',
@@ -124,6 +140,20 @@ _LIGHT_VERB_NOUN = {
     ('antaa', 'selitys'): 'selittää', ('antaa', 'selityksen'): 'selittää',
     ('asettaa', 'rajoitus'): 'rajoittaa', ('asettaa', 'rajoituksen'): 'rajoittaa',
     ('asettaa', 'kielto'): 'kieltää', ('asettaa', 'kiellon'): 'kieltää',
+    ('tehdä', 'tarkastus'): 'tarkastaa', ('tehdä', 'tarkastuksen'): 'tarkastaa',
+    ('tehdä', 'tarkistus'): 'tarkistaa', ('tehdä', 'tarkistuksen'): 'tarkistaa',
+    ('tehdä', 'selvitys'): 'selvittää', ('tehdä', 'selvityksen'): 'selvittää',
+    ('tehdä', 'valinta'): 'valita', ('tehdä', 'valinnan'): 'valita',
+    ('tehdä', 'korjaus'): 'korjata', ('tehdä', 'korjauksen'): 'korjata',
+    ('tehdä', 'arviointi'): 'arvioida', ('tehdä', 'arvioinnin'): 'arvioida',
+    ('tehdä', 'hankinta'): 'hankkia', ('tehdä', 'hankinnan'): 'hankkia',
+    ('tehdä', 'kartoitus'): 'kartoittaa', ('tehdä', 'kartoituksen'): 'kartoittaa',
+    ('antaa', 'arvio'): 'arvioida', ('antaa', 'arvion'): 'arvioida',
+    ('antaa', 'lupaus'): 'luvata', ('antaa', 'lupauksen'): 'luvata',
+    ('antaa', 'kommentti'): 'kommentoida', ('antaa', 'kommentin'): 'kommentoida',
+    ('asettaa', 'vaatimus'): 'vaatia', ('asettaa', 'vaatimuksen'): 'vaatia',
+    ('toteuttaa', 'arviointi'): 'arvioida', ('toteuttaa', 'arvioinnin'): 'arvioida',
+    ('toteuttaa', 'kilpailutus'): 'kilpailuttaa', ('toteuttaa', 'kilpailutuksen'): 'kilpailuttaa',
 }
 _LIGHT_VERB_NOUNS = frozenset(noun for _, noun in _LIGHT_VERB_NOUN)
 _OFFICIALESE_POSTP = {
@@ -131,7 +161,7 @@ _OFFICIALESE_POSTP = {
     'toimesta': 'Harkitse paperisen "toimesta"-ilmauksen korvaamista aktiivilla (kuka tekee?).',
 }
 # Idiomaattiset virasta/tehtävästä vapauttamisen ilmaukset ("vapautettiin toimesta").
-_IDIOMATIC_TOIMESTA_VERBS = frozenset(('vapauttaa', 'erottaa', 'pidättää', 'irtisanoa'))
+_IDIOMATIC_TOIMESTA_VERBS = frozenset(('vapauttaa', 'erottaa', 'erota', 'luopua', 'pidättää', 'irtisanoa'))
 _BLANK_LINE_RE = re.compile(r'\r?\n[ \t]*\r?\n')
 _REPETITION_STOPWORDS = frozenset((
     'ja', 'mutta', 'sekä', 'kun', 'jos', 'että', 'jotta', 'koska', 'eli', 'tai',

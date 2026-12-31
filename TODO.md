@@ -1,5 +1,27 @@
 # TODO
 
+## 2026-12-31 (PR #92, Wave 14 + PR #81–#91 katselmointikorjaukset)
+
+- Tehty haaraan `feat/content-wave14-rules` (`--base main`, PR-pino #80–#91 yhdistetty `main`:iin `49b6cc1`):
+  - **Katselmointikorjaukset (`tests/test_review_followups_92.py`):**
+    - `#81` (`CHANGELOG.md`): poistettu duplikaattirivi #80:n `import pytest`:stä ja korjattu `24/24` → `22/22`.
+    - `#82` (`ci.yml`): `fetch-depth: 0`, jotta pariteettitestit ajetaan CI:ssä.
+    - `#83`: `kokopäivä` tarkistettu Kotus 2024:sta (ei hakusana; `kokopäivän → koko päivän` pidetty).
+    - `#84` (`pipeline.py`): dokumentoitu `use_shared_cache`-portti, `Token.UNKNOWN (4)` -vastaavuus ja ei-sanojen `lower`-käytös.
+    - `#85` (`rules.py`, `test_batch9_rules.py`): poistettu `('yli', 'päätään') → 'ylipäätään'` (kirjaimellinen *"vesi nousi yli päätään"*).
+    - `#87` (`api.py`): `--no-default-token`-ilmoitus neuvoo `--enroll-app <nimi>`-komennon.
+    - `#88` (`macos-app.yml`, `build_app.py`): `corresponding-sources` epäonnistuu puuttuviin tiedostoihin; `_list_staged_dylibs()` suodattaa vain `.dylib`-tiedostot.
+    - `#89` (`kotus.py`): `MAX_KOTUS_BYTES = 64 MiB` -latausraja ennen SHA-256-tarkistusta.
+    - `#90` (`cli.py`, `pipeline.py`): `--ignore-words` koskee nyt myös `COMPOUND_KOTUS_*`-osumia; julkiset `merge_suggestion_spans`/`overlaps_any`.
+    - `#91`: `suomenkielioppi`/`suomenkielinen`-suojatesti (`drag show` on auki Kotus 2024:ssa).
+  - **Wave 14 (`tests/test_content_wave14.py`, `tests/test_style_wave14.py`):**
+    - `TYPO_SANAPARI`: `_SANAPARI_APART` 153 → **198** (**100 %** yksiselitteisistä Kotus 2024 -erilleen kirjoitettavista pareista, jotka Voikko hyväksyy yhteen; vain 8 `~`-kaksoismuotoa jäljellä), `_SANAPARI_JOIN` 17 → **16**.
+    - `PERFECT_PASSIVE_PARTICIPLE`: `_INTRANSITIVE_NUT` 104 → **119** (+15).
+    - `STYLE_PLEONASM`: 6 → **21** (+15).
+    - `STYLE_OFFICIALESE`: `_SUORITTAA_VERB` 33 → **49** (+16 paria / 99 avainta), `_LIGHT_VERB_NOUN` 28 → **42** (+14 paria / 84 avainta), `_IDIOMATIC_TOIMESTA_VERBS` 4 → **6** (`erota`, `luopua`).
+    - Wikipedia-sweep (50 068 sanaa, `standard`): `TYPO_SANAPARI` 0, `PERFECT_PASSIVE_PARTICIPLE` 0, `STYLE_PLEONASM` 0 osumaa.
+- Seuraavaksi: laajempi held-out-arviointiaineisto (`ROADMAP.md` 1), syntaksin/pilkkusääntöjen lisäkattavuus (`docs/grammar-inventory.md`) tai neurotaso (`ROADMAP.md` 2).
+
 ## 2026-12-31 (PR #91, Wave 13): `TYPO_SANAPARI` (+53), `PERFECT_PASSIVE_PARTICIPLE` (+14), `STYLE_OFFICIALESE` (+22) & `"siinä missä"`
 
 - Tehty haaraan `feat/content-wave13-rules` (pinottu PR #90:n päälle):

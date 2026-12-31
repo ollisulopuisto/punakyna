@@ -115,6 +115,7 @@ jobs:
           set -euo pipefail
           SRC_DIR="dist/corresponding-sources"
           mkdir -p "$SRC_DIR/build-recipe"
+          missing=()
           for f in \
             packaging/macos/build_app.py \
             packaging/macos/launcher.c \
@@ -123,11 +124,17 @@ jobs:
             adapters/libreoffice/xproofreader/bundle_native.py; do
             if [ -f "$f" ]; then
               cp "$f" "$SRC_DIR/build-recipe/"
+            else
+              missing+=("$f")
             fi
           done
-          if [ -f adapters/libreoffice/xproofreader/SOURCES-README.md ]; then
-            cp adapters/libreoffice/xproofreader/SOURCES-README.md "$SRC_DIR/SOURCES-README.md"
+          test -f adapters/libreoffice/xproofreader/SOURCES-README.md || missing+=("adapters/libreoffice/xproofreader/SOURCES-README.md")
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf 'Missing corresponding-sources files:\n' >&2
+            printf '  %s\n' "${missing[@]}" >&2
+            exit 1
           fi
+          cp adapters/libreoffice/xproofreader/SOURCES-README.md "$SRC_DIR/SOURCES-README.md"
           if [ -d adapters/libreoffice/xproofreader/.ci-staging/licenses ]; then
             rm -rf "$SRC_DIR/licenses"
             cp -R adapters/libreoffice/xproofreader/.ci-staging/licenses "$SRC_DIR/licenses"
