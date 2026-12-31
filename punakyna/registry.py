@@ -333,6 +333,14 @@ REGISTRY = (
              ('https://github.com/ollisulopuisto/punakyna#neurotaso',),
              'engine', ('test_rules.py',), default_on=False,
              summary='ei käytössä; lisenssi ratkaisematta'),
+    RuleSpec('COMPOUND_KOTUS_APART', 'Compound errors (Kotus CC BY 4.0)', 'kotus',
+             'info', ('https://kaino.kotus.fi/lataa/nykysuomensanalista2024.txt',),
+             'verified', ('test_kotus_compounds.py',), default_on=False,
+             summary='suomenkieli -> suomen kieli (ulkoinen Kotus-aineisto, opt-in)'),
+    RuleSpec('COMPOUND_KOTUS_JOIN', 'Compound errors (Kotus CC BY 4.0)', 'kotus',
+             'info', ('https://kaino.kotus.fi/lataa/nykysuomensanalista2024.txt',),
+             'verified', ('test_kotus_compounds.py',), default_on=False,
+             summary='tieto kone -> tietokone (ulkoinen Kotus-aineisto, opt-in)'),
 )
 
 BY_ID = {r.id: r for r in REGISTRY}
