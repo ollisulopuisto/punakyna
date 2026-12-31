@@ -126,6 +126,10 @@ _INTRANSITIVE_NUT = {
     'jäähtyä': ('jäähtynyt', 'jäähtyneet'), 'lämmetä': ('lämmennyt', 'lämmenneet'), 'kypsyä': ('kypsynyt', 'kypsyneet'),
     'homehtua': ('homehtunut', 'homehtuneet'), 'ruostua': ('ruostunut', 'ruostuneet'), 'rauhoittua': ('rauhoittunut', 'rauhoittuneet'),
     'huolestua': ('huolestunut', 'huolestuneet'), 'kyllästyä': ('kyllästynyt', 'kyllästyneet'), 'loukkaantua': ('loukkaantunut', 'loukkaantuneet'),
+    'pyörtyä': ('pyörtynyt', 'pyörtyneet'), 'kompastua': ('kompastunut', 'kompastuneet'), 'toipua': ('toipunut', 'toipuneet'),
+    'laihtua': ('laihtunut', 'laihtuneet'), 'ilahtua': ('ilahtunut', 'ilahtuneet'), 'ihastua': ('ihastunut', 'ihastuneet'),
+    'hermostua': ('hermostunut', 'hermostuneet'), 'punastua': ('punastunut', 'punastuneet'), 'pilaantua': ('pilaantunut', 'pilaantuneet'),
+    'mädäntyä': ('mädäntynyt', 'mädäntyneet'), 'tuhoutua': ('tuhoutunut', 'tuhoutuneet'), 'kotiutua': ('kotiutunut', 'kotiutuneet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')
@@ -180,12 +184,24 @@ _SANAPARI_APART = {
     'ensinäkemältä': 'ensi näkemältä', 'ensikuulemalta': 'ensi kuulemalta', 'ensisilmäyksellä': 'ensi silmäyksellä',
     'ensihetkellä': 'ensi hetkellä', 'ensihetkestä': 'ensi hetkestä', 'ensikatsauksella': 'ensi katsauksella',
     'ensituntumalta': 'ensi tuntumalta', 'ensiyrittämällä': 'ensi yrittämällä',
+    'kädenulottuvilla': 'käden ulottuvilla', 'vuosienvarrella': 'vuosien varrella', 'vuosiensaatossa': 'vuosien saatossa',
+    'päivänpäätteeksi': 'päivän päätteeksi', 'todenperään': 'toden perään', 'alunalkujaan': 'alun alkujaan',
+    'pitkänmatkaa': 'pitkän matkaa', 'vähänmatkaa': 'vähän matkaa', 'muutamanaikaa': 'muutaman aikaa',
+    'ensikesänä': 'ensi kesänä', 'ensitalvena': 'ensi talvena', 'ensisyksynä': 'ensi syksynä',
+    'ensikeväänä': 'ensi keväänä', 'ensikuussa': 'ensi kuussa',
 }
 _SANAPARI_APART_FULL = {
     **_SANAPARI_APART,
     **{k + s: v + s for k, v in _SANAPARI_APART.items() for s in _TU_CLITICS if not (k.endswith('kai') and s == 'kin')},
 }
-_SANAPARI_JOIN = {('jälki', 'käteen'): 'jälkikäteen', ('poikki', 'päin'): 'poikkipäin', ('poikki', 'puolin'): 'poikkipuolin', ('poikki', 'teloin'): 'poikkiteloin', ('yli', 'päänsä'): 'ylipäänsä'}
+_SANAPARI_JOIN = {
+    ('jälki', 'käteen'): 'jälkikäteen', ('poikki', 'päin'): 'poikkipäin', ('poikki', 'puolin'): 'poikkipuolin',
+    ('poikki', 'teloin'): 'poikkiteloin', ('yli', 'päänsä'): 'ylipäänsä',
+    ('etu', 'käteen'): 'etukäteen', ('yli', 'päätään'): 'ylipäätään', ('yli', 'päätänsä'): 'ylipäätänsä',
+    ('ohi', 'mennen'): 'ohimennen', ('sivu', 'mennen'): 'sivumennen', ('liki', 'pitäen'): 'likipitäen',
+    ('ylös', 'alaisin'): 'ylösalaisin', ('myötä', 'päivään'): 'myötäpäivään', ('etu', 'perin'): 'etuperin',
+    ('pää', 'osin'): 'pääosin', ('pää', 'piirteittäin'): 'pääpiirteittäin', ('pää', 'sääntöisesti'): 'pääsääntöisesti',
+}
 _SANAPARI_TRIG = frozenset(_SANAPARI_APART_FULL) | frozenset(k[0] for k in _SANAPARI_JOIN)
 _TO_KUIN = _fs('aivan ikään niin samoin sama samaa samanlainen samanarvoinen erilainen ennen')
 _TO_KUN = _fs('heti silloin sitten asti jälkeen kerran')

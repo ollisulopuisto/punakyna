@@ -1338,3 +1338,257 @@ def test_stats_long_sentence_readability_chip():
         '<span><strong>Pitkät virkkeet (&gt;15):</strong> 1 (50.0 %)'
         ' · <strong>&gt;22:</strong> 0</span>'
     ) in boundary_html
+
+
+def test_filter_count_and_no_matches_markup_and_css():
+    text = 'Ostin 10kg omenaa. Kirjoitin virhe1 ja huono sana.'
+    suggs = [
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('10kg'), text.index('10kg') + 4, 'Lisää väli', ['10 kg']),
+        Suggestion('SPELL', 'spelling', 'error', text.index('virhe1'), text.index('virhe1') + 6, 'Oikeinkirjoitus', ['virheen']),
+        Suggestion('STYLE_NOTE', 'style', 'style', text.index('huono'), text.index('huono') + 5, 'Tyylihuomio', ['heikko']),
+    ]
+    html_out = render_html_report(text, suggs, title='Suodatinlaskuri')
+
+    # Visible-issue counter with aria-live="polite"
+    fc_m = re.search(
+        r'<span[^>]*id="pk-filter-count"[^>]*>([^<]*)</span>',
+        html_out,
+    )
+    assert fc_m is not None, 'Missing #pk-filter-count'
+    assert 'aria-live="polite"' in fc_m.group(0)
+    assert fc_m.group(1) == 'Näytetään 3 / 3 havaintoa'
+
+    # Empty-filter recovery container hidden by default
+    nm_m = re.search(
+        r'<div[^>]*id="pk-no-matches"[^>]*>(.*?)</div>',
+        html_out,
+        re.S,
+    )
+    assert nm_m is not None, 'Missing #pk-no-matches'
+    assert re.search(r'\bhidden\b', nm_m.group(0).split('>')[0])
+    assert 'Ei osumia nykyisillä suodattimilla.' in nm_m.group(1)
+    assert re.search(
+        r'<button[^>]*type="button"[^>]*id="pk-reset-filters"[^>]*>Näytä kaikki</button>',
+        nm_m.group(1),
+    )
+
+    # Empty suggestions show 0 / 0 and keep #pk-no-matches hidden
+    empty_html = render_html_report('Puhdas virke.', [], title='Tyhjä')
+    empty_fc = re.search(
+        r'<span[^>]*id="pk-filter-count"[^>]*>([^<]*)</span>',
+        empty_html,
+    )
+    assert empty_fc is not None
+    assert empty_fc.group(1) == 'Näytetään 0 / 0 havaintoa'
+    assert 'Ei havaittuja virheitä.' in empty_html
+    empty_nm = re.search(r'<div[^>]*id="pk-no-matches"[^>]*>', empty_html)
+    assert empty_nm is not None
+    assert re.search(r'\bhidden\b', empty_nm.group(0))
+
+    # CSS safeguards: [hidden] overrides display:flex; print hides both elements
+    assert '.wb-no-matches[hidden]' in html_out
+    print_css = _extract_print_css(html_out)
+    assert '.wb-filter-count' in print_css
+    assert '.wb-no-matches' in print_css
+
+    # Strictly zero innerHTML and offline
+    assert 'innerHTML' not in _extract_js(html_out)
+
+
+def test_filter_count_and_no_matches_recovery_js():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node puuttuu')
+
+    text = 'Ostin 10kg omenaa. Kirjoitin virhe1 ja huono sana.'
+    suggs = [
+        Suggestion('TYPO_UNIT_SPACE', 'style', 'warning', text.index('10kg'), text.index('10kg') + 4, 'Lisää väli', ['10 kg']),
+        Suggestion('SPELL', 'spelling', 'error', text.index('virhe1'), text.index('virhe1') + 6, 'Oikeinkirjoitus', ['virheen']),
+        Suggestion('STYLE_NOTE', 'style', 'style', text.index('huono'), text.index('huono') + 5, 'Tyylihuomio', ['heikko']),
+    ]
+    html_out = render_html_report(text, suggs, title='Palautus-JS')
+    raw_json, _ = _extract_json_payload(html_out)
+    empty_html = render_html_report('Puhdas virke.', [], title='Tyhjä-JS')
+    empty_raw_json, _ = _extract_json_payload(empty_html)
+    js = _extract_js(html_out)
+
+    chk = subprocess.run([node, '--check'], input=js, text=True, capture_output=True)
+    assert chk.returncode == 0, f'JS syntax error:\n{chk.stderr}'
+
+    import html as _html
+    issue_attrs = re.findall(
+        r'<div class="issue [^"]*" data-sev="([^"]*)" data-rule="([^"]*)" data-issue-id="(\d+)" data-search="([^"]*)"',
+        html_out,
+    )
+    issue_specs = [
+        {
+            'sev': _html.unescape(sev),
+            'rule': _html.unescape(rule),
+            'id': idx,
+            'search': _html.unescape(ds),
+        }
+        for sev, rule, idx, ds in issue_attrs
+    ]
+
+    harness = (
+        (
+            textwrap.dedent(
+                """
+            const assert = require('assert');
+            const RAW_JSON = __RAW_JSON__;
+            const EMPTY_RAW_JSON = __EMPTY_RAW_JSON__;
+            const ISSUE_SPECS = __ISSUE_SPECS__;
+            """
+            )
+            + _DOM_MOCK_HELPERS
+            + textwrap.dedent(
+                """
+            function runCase(rawJson, specs) {
+          const pkData = makeEl('script', { id: 'pk-data', type: 'application/json' });
+          pkData.textContent = rawJson;
+          const counter = makeEl('span', { id: 'pk-counter' });
+          const filterCount = makeEl('span', { id: 'pk-filter-count', 'aria-live': 'polite' });
+          const noMatches = makeEl('div', { id: 'pk-no-matches' }, ['wb-no-matches']);
+          noMatches.hidden = true;
+          const resetBtn = makeEl('button', { id: 'pk-reset-filters', type: 'button' }, ['wb-btn']);
+          const acceptVisibleBtn = makeEl('button', { id: 'pk-accept-visible' });
+          const filterAll = makeEl('button', { 'data-sev': 'all', 'aria-pressed': 'true' }, ['filter-btn', 'active']);
+          const filterErr = makeEl('button', { 'data-sev': 'error', 'aria-pressed': 'false' }, ['filter-btn', 'sev-error']);
+          const filterWarn = makeEl('button', { 'data-sev': 'warning', 'aria-pressed': 'false' }, ['filter-btn', 'sev-warning']);
+          const ruleSelect = makeEl('select', { id: 'pk-rule-filter', value: 'all' });
+          const searchInput = makeEl('input', { id: 'pk-search', type: 'search', value: '' });
+          searchInput.value = '';
+
+          const issueEls = specs.map((sp) => {
+            const el = makeEl('div', {
+              'data-sev': sp.sev,
+              'data-rule': sp.rule,
+              'data-issue-id': sp.id,
+              'data-search': sp.search,
+            }, ['issue', 'sev-' + sp.sev]);
+            return el;
+          });
+          const marks = specs.map((sp) =>
+            makeEl('mark', {
+              id: 'pk-issue-' + sp.id,
+              'data-sev': sp.sev,
+              'data-rule': sp.rule,
+              'data-idx': sp.id,
+            }, ['sev-' + sp.sev])
+          );
+          const byId = {
+            'pk-data': pkData,
+            'pk-counter': counter,
+            'pk-filter-count': filterCount,
+            'pk-no-matches': noMatches,
+            'pk-reset-filters': resetBtn,
+            'pk-accept-visible': acceptVisibleBtn,
+            'pk-rule-filter': ruleSelect,
+            'pk-search': searchInput,
+          };
+          marks.forEach((m) => { byId[m.getAttribute('id')] = m; });
+
+          const body = makeEl('body');
+          global.document = {
+            activeElement: body,
+            body,
+            getElementById: (id) => byId[id] || null,
+            createElement: (tag) => makeEl(tag),
+            addEventListener: () => {},
+            querySelectorAll: (sel) => {
+              if (sel === '.filter-btn') return [filterAll, filterErr, filterWarn];
+              if (sel === '.issue') return issueEls;
+              if (sel === 'mark[data-sev]') return marks;
+              return [];
+            },
+          };
+
+          __WORKBENCH_JS__
+
+          return {
+            filterCount,
+            noMatches,
+            resetBtn,
+            acceptVisibleBtn,
+            filterAll,
+            filterErr,
+            filterWarn,
+            ruleSelect,
+            searchInput,
+            issueEls,
+            marks,
+          };
+        }
+
+        // Case 1: non-empty report
+        const ctx = runCase(RAW_JSON, ISSUE_SPECS);
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 3 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, true);
+        assert.strictEqual(ctx.acceptVisibleBtn.disabled, false);
+
+        // Severity filter narrows count
+        ctx.filterErr.click();
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 1 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, true);
+
+        // Incompatible rule + severity -> 0 visible -> recovery shown
+        ctx.ruleSelect.value = 'TYPO_UNIT_SPACE';
+        ctx.ruleSelect.dispatch('change');
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 0 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, false);
+        assert.strictEqual(ctx.acceptVisibleBtn.disabled, true);
+
+        // Add search term as well
+        ctx.searchInput.value = 'olematon';
+        ctx.searchInput.dispatch('input');
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 0 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, false);
+
+        // Clicking Näytä kaikki resets everything
+        ctx.resetBtn.click();
+        assert.strictEqual(ctx.ruleSelect.value, 'all');
+        assert.strictEqual(ctx.searchInput.value, '');
+        assert.strictEqual(ctx.filterAll.classList.contains('active'), true);
+        assert.strictEqual(ctx.filterAll.getAttribute('aria-pressed'), 'true');
+        assert.strictEqual(ctx.filterErr.classList.contains('active'), false);
+        assert.strictEqual(ctx.filterErr.getAttribute('aria-pressed'), 'false');
+        assert.strictEqual(ctx.filterWarn.classList.contains('active'), false);
+        assert.strictEqual(ctx.filterWarn.getAttribute('aria-pressed'), 'false');
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 3 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, true);
+        assert.strictEqual(ctx.issueEls.every((e) => !e.classList.contains('is-hidden')), true);
+        assert.strictEqual(ctx.marks.every((m) => !m.classList.contains('is-dim')), true);
+        assert.strictEqual(ctx.acceptVisibleBtn.disabled, false);
+
+        // Search-only mismatch also triggers recovery
+        ctx.searchInput.value = 'zzz-no-hit';
+        ctx.searchInput.dispatch('input');
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 0 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, false);
+        ctx.resetBtn.click();
+        assert.strictEqual(ctx.filterCount.textContent, 'Näytetään 3 / 3 havaintoa');
+        assert.strictEqual(ctx.noMatches.hidden, true);
+
+        // Case 2: empty report never displays #pk-no-matches
+        const emptyCtx = runCase(EMPTY_RAW_JSON, []);
+        assert.strictEqual(emptyCtx.filterCount.textContent, 'Näytetään 0 / 0 havaintoa');
+        assert.strictEqual(emptyCtx.noMatches.hidden, true);
+        emptyCtx.filterErr.click();
+        emptyCtx.searchInput.value = 'jotain';
+        emptyCtx.searchInput.dispatch('input');
+        assert.strictEqual(emptyCtx.filterCount.textContent, 'Näytetään 0 / 0 havaintoa');
+        assert.strictEqual(emptyCtx.noMatches.hidden, true);
+
+        console.log('OK');
+        """
+            )
+        )
+        .replace('__RAW_JSON__', json.dumps(raw_json))
+        .replace('__EMPTY_RAW_JSON__', json.dumps(empty_raw_json))
+        .replace('__ISSUE_SPECS__', json.dumps(issue_specs))
+        .replace('__WORKBENCH_JS__', js)
+    )
+
+    run = subprocess.run([node, '-e', harness], text=True, capture_output=True)
+    assert run.returncode == 0, f'Filter recovery JS test failed:\nSTDOUT:\n{run.stdout}\nSTDERR:\n{run.stderr}'
+    assert run.stdout.strip() == 'OK'

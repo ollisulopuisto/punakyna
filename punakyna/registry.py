@@ -29,7 +29,7 @@ class RuleSpec:
 REGISTRY = (
     RuleSpec('PERFECT_PASSIVE_PARTICIPLE', 'Participle in compound tenses',
              'rules', 'error', (VISK + '1292', VISK + '530'), 'verified',
-             ('test_perfect_passive_participle.py', 'test_batch8_rules.py'),
+             ('test_perfect_passive_participle.py', 'test_batch8_rules.py', 'test_batch9_rules.py'),
              summary='olen menty -> olen mennyt (rajattu intransitiiviverbeihin)'),
     RuleSpec('SV_AGREEMENT', 'Subject-verb agreement', 'rules', 'error',
              (VISK + '1267', VISK + '1270'), 'verified', ('test_rules.py',),
@@ -265,7 +265,7 @@ REGISTRY = (
     RuleSpec('TYPO_SANAPARI', 'Fossilized word pair spelling', 'rules', 'warning',
              (OHJE + 'yhdyssana-vai-ei-nurin-pain-vai-nurinpain/',
               OHJE + 'yhdyssana-vai-ei-ensirakkaus-vai-ensi-rakkaus/'), 'verified',
-             ('test_sanapari.py', 'test_batch5_rules.py', 'test_batch6_rules.py', 'test_batch8_rules.py'),
+             ('test_sanapari.py', 'test_batch5_rules.py', 'test_batch6_rules.py', 'test_batch8_rules.py', 'test_batch9_rules.py'),
              summary='kiteytyneen sanaparin yhteen/erilleen kirjoitus (itse asiassa, käsi kädessä, ensi kerran, edestakaisin)'),
     RuleSpec('WORD_KUN_KUIN', 'kun vs kuin in fixed collocations', 'rules', 'warning',
              (OHJE + 'konjunktiot-kun-vai-kuin-sita-mukaa-kuin-sita-mukaa-kun/',), 'verified',
