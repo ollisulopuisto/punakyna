@@ -691,7 +691,18 @@ def _safe_json_for_script(obj):
     )
 
 
-def _render_highlighted_text(text, suggestions):
+class _EscapeMemo(dict):
+    """html.escape() muistilla: säännöt, viestit ja lähteet toistuvat joka havainnossa.
+
+    Elää yhden raportin ajan, joten asiakirjan tekstiä ei jää muistiin.
+    """
+
+    def __missing__(self, s):
+        res = self[s] = html.escape(s)
+        return res
+
+
+def _render_highlighted_text(text, suggestions, esc=None):
     # Valitse päällekkäisistä tärkein korostus merkkitasolle ja palauta sen indeksit.
     if not suggestions:
         return html.escape(text), set()
@@ -711,15 +722,17 @@ def _render_highlighted_text(text, suggestions):
         chosen.append((idx, s))
     chosen.sort(key=lambda p: p[1].start)
     chosen_ids = {idx for idx, _ in chosen}
+    if esc is None:
+        esc = _EscapeMemo()
     parts = []
     cur = 0
     for idx, s in chosen:
         if s.start > cur:
             parts.append(html.escape(text[cur:s.start]))
-        frag = html.escape(text[s.start:s.end])
-        tip = html.escape(f'[{s.rule}] {s.message}')
-        sev = html.escape(s.severity)
-        rule = html.escape(s.rule)
+        frag = esc[text[s.start:s.end]]
+        tip = f'[{esc[s.rule]}] {esc[s.message]}'
+        sev = esc[s.severity]
+        rule = esc[s.rule]
         parts.append(
             f'<mark id="pk-issue-{idx}" class="sev-{sev}" data-sev="{sev}" '
             f'data-rule="{rule}" data-idx="{idx}" title="{tip}">{frag}</mark>'
@@ -736,7 +749,8 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     mins, secs = divmod(st['reading_time_sec'], 60)
     read_str = f'{mins} min {secs} s' if mins else f'{secs} s'
     ttr_pct = round(st['type_token_ratio'] * 100.0, 1)
-    highlighted, chosen_ids = _render_highlighted_text(text, suggestions)
+    esc = _EscapeMemo()
+    highlighted, chosen_ids = _render_highlighted_text(text, suggestions, esc)
     text_len = len(text)
     payload_suggestions = []
     replaceable_total = 0
@@ -759,28 +773,28 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
             if repls:
                 replaceable_total += 1
         raw_frag = text[s.start:s.end] if valid_span else ''
-        frag = html.escape(raw_frag)
+        frag = esc[raw_frag]
         search_text = html.escape(' '.join([s.rule, raw_frag, s.message, *repls]).lower())
-        msg = html.escape(s.message)
-        rule_id = html.escape(s.rule)
-        esc_sev = html.escape(s.severity)
-        label = html.escape(_SEV_LABEL.get(s.severity, s.severity))
+        msg = esc[s.message]
+        rule_id = esc[s.rule]
+        esc_sev = esc[s.severity]
+        label = esc[_SEV_LABEL.get(s.severity, s.severity)]
         repl_html = ''
         if repls:
-            chips = ', '.join(f'<span class="repl">{html.escape(r)}</span>' for r in repls)
+            chips = ', '.join(f'<span class="repl">{esc[r]}</span>' for r in repls)
             repl_html = f'<div class="meta">Ehdotus: {chips}</div>'
         jump_html = ''
         if idx in chosen_ids:
             jump_html = f' · <a class="jump" href="#pk-issue-{idx}">Näytä tekstissä</a>'
         src_html = ''
         if spec and spec.sources:
-            src_url = html.escape(spec.sources[0])
+            src_url = esc[spec.sources[0]]
             src_html = f' · <a href="{src_url}" rel="noopener noreferrer">Lähde</a>'
         ctrl_parts = []
         if valid_span and repls:
             if len(repls) > 1:
                 opts = ''.join(
-                    f'<option value="{r_idx}">{html.escape(r)}</option>'
+                    f'<option value="{r_idx}">{esc[r]}</option>'
                     for r_idx, r in enumerate(repls)
                 )
                 ctrl_parts.append(
@@ -813,7 +827,7 @@ def render_html_report(text, suggestions, title='Punakynä-tarkistus'):
     issues_html = '\n'.join(items) if items else '<p class="meta">Ei havaittuja virheitä.</p>'
     rule_opts = ['<option value="all">Kaikki säännöt</option>']
     for r_id, r_cnt in sorted(rule_counts.items(), key=lambda p: (-p[1], p[0])):
-        esc_r = html.escape(r_id)
+        esc_r = esc[r_id]
         rule_opts.append(f'<option value="{esc_r}">{esc_r} ({r_cnt})</option>')
     filters_html = (
         '<div class="filters" role="group" aria-label="Suodata vakavuuden mukaan">\n'
