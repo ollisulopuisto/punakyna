@@ -13,7 +13,7 @@ import threading
 
 from .backend_voikko import get_native_handle, get_voikko
 from .rules import Suggestion, check_typography, run_rules
-from .style import StyleProfile, check_style, excluded_text
+from .style import StyleProfile, check_repetition, check_style, excluded_text
 from .voikko_gc import VoikkoGC
 
 _GC = None
@@ -546,6 +546,7 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
         cache, spell_cache, suggestion_cache = {}, {}, {}
     style_out = []
     style_allowed = profile.enabled and not excluded_text(text)
+    rep_sents = [] if profile.detect_repetition else None
     pos = 0
     for s in voikko.sentences(text):
         sent_text = s.sentenceText
@@ -573,6 +574,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
                              before=text[max(0, s_off - 40):s_off])
         if style_allowed:
             style_out += check_style(sent_text, s_off, toks, voikko, cache, profile)
+        if rep_sents is not None:
+            rep_sents.append((s_off, sent_text, toks))
         if neural_backend is not None:
             corr = neural_backend.correct(sent_text)
             if corr is not None:
@@ -597,6 +600,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
             if _overlaps_any(s.start, s.end, own_merged):
                 continue  # oma saanto kattaa jo saman kohteen (span-osuma)
             out.append(s)
+    if rep_sents:
+        style_out += check_repetition(text, rep_sents, profile)
     # Style advice must never hide or replace grammar/spelling diagnostics.
     if style_out:
         own_merged = _merge_spans(out) if out else ((), ())

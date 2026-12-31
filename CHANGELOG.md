@@ -20,6 +20,31 @@
   - **Workbench dead ends:** **Tyhjennä** is enabled whenever there is something to
     reset, including rows whose span is invalid, and `j`/`k`/`a`/`i` no longer fire
     while a button or link has focus.
+- **Paragraph-level `STYLE_REPETITION` (79 total: 75 `verified`), CLI `--version`/`--only-rules`/`--detect-repetition`, docs sync, and Bolt #7:**
+  - **`STYLE_REPETITION` (`punakyna/style.py`, `punakyna/pipeline.py`, `punakyna/registry.py`, `tests/test_repetition_style.py`):**
+    Opt-in (`detect_repetition: bool = False`) paragraph-level rule flagging 3+
+    consecutive sentences in the same paragraph starting with the same content
+    word (min length 3, skipping 56 Finnish stopwords, digits, and
+    quoted/code sentences; yields to grammar/spelling diagnostics). Registry:
+    **78 → 79 rules** (`75 verified`, `0 chapter`, `4 engine`).
+  - **CLI UX & docs (`punakyna/cli.py`, `docs/style-advice.md`, `docs/cli-and-api.md`, `tests/test_cli_wave6.py`):**
+    Added `-V`/`--version`, `--only-rules` allowlist filter, and
+    `--detect-repetition`. Fixed stale LibreOffice preset note in
+    `docs/style-advice.md` and documented interactive HTML workbench features
+    and new CLI flags in `docs/cli-and-api.md`.
+  - **⚡ Bolt #7 (`punakyna/markdown_mask.py`, `tests/test_mask_perf.py`):**
+    Replaced `_scan_inline_code()` with a strict O(n) line-anchored scanner
+    (fast-paths backtick-free lines and single-backtick lines via C-level
+    `str.find`, uses `_RE_BACKTICK_RUN` for multi-backtick lines). Verified
+    with `scripts/bench.py --rounds 7 --json` (M1 Max, Python 3.13.11,
+    `libvoikko 4.3.3`): `backtick_runs_100k` `13.7205 → 10.1285 ms` (`−26.2%`,
+    `1.35×`), `TODO.md` `1.8990 → 1.6065 ms` (`−15.4%`), `README.md`
+    `0.6886 → 0.6230 ms` (`−9.5%`), `unclosed_runs_100k` `4.3194 → 0.9348 ms`
+    (`−78.4%`, `4.62×`, 11-round A/B), `sparse_prose_50k` `0.4241 → 0.3914 ms`
+    (`−7.7%`). 100% byte-for-byte parity on 24/24 repo `.md` files + edge cases.
+  - **Test fix (`tests/test_report_workbench.py`):** Added missing
+    `import pytest` for the `pytest.skip('node puuttuu')` guard (caught by
+    `ruff check .`).
 
 - **Interactive HTML editing workbench, reproducible `scripts/bench.py`, and Verified Rules Batch 7 (78 total: 74 `verified`):**
   - **Interactive offline HTML workbench (`punakyna/report.py`, `tests/test_report_workbench.py`):**

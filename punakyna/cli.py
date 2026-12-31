@@ -95,10 +95,37 @@ def _load_wordlist(path):
     return words
 
 
-def main(argv=None):
+def _get_version():
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+        return version('punakyna')
+    except PackageNotFoundError:
+        pass
+    try:
+        pyproject = Path(__file__).resolve().parent.parent / 'pyproject.toml'
+        text = pyproject.read_text(encoding='utf-8')
+        in_project = False
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith('[') and stripped.endswith(']'):
+                in_project = stripped == '[project]'
+            elif in_project and stripped.startswith('version'):
+                key, sep, val = stripped.partition('=')
+                if key.strip() == 'version' and sep:
+                    cleaned = val.split('#', 1)[0].strip().strip('"').strip("'")
+                    if cleaned:
+                        return cleaned
+    except OSError:
+        pass
+    return 'unknown'
+
+
+def build_parser():
     p = argparse.ArgumentParser(
         prog='punakyna', description='Suomen kielen oikolukija: tarkistaa tekstin '
         'ja palauttaa ehdotuksia (ei muuta tekstia).')
+    p.add_argument('-V', '--version', action='version', version=f'punakyna {_get_version()}',
+                   help='tulosta versio ja poistu')
     p.add_argument('files', nargs='*', help='tekstitiedostot tai hakemistot (oletus: stdin)')
     p.add_argument('--json', action='store_true', help='tulosta JSON')
     p.add_argument('--format', choices=['text', 'json', 'compact', 'github'], default=None,
@@ -128,6 +155,8 @@ def main(argv=None):
     p.add_argument('--no-spelling', action='store_true', help='vain saannot')
     p.add_argument('--prefer-active', action='store_true', help='valinnainen tyylivinkki: tuo tekijä näkyviin')
     p.add_argument('--officialese', action='store_true', help='valinnainen tyylivinkki: huomauta raskaista virkakielen rakenteista')
+    p.add_argument('--detect-repetition', action='store_true',
+                   help='valinnainen tyylivinkki: huomauta lähekkäin toistuvista sanoista (STYLE_REPETITION)')
     p.add_argument('--narrator', choices=['any', 'mina', 'me'], default='any', help='valittu kertojan persoona (tyylivinkit)')
     p.add_argument('--reader', choices=['any', 'sina', 'te'], default='any', help='valittu lukijan puhuttelu (tyylivinkit)')
     p.add_argument('--max-sentence-words', type=int, default=0, metavar='N',
@@ -138,6 +167,8 @@ def main(argv=None):
                    help='näytä vain vähintään tämän vakavuustason havainnot')
     p.add_argument('--ignore-rules', default='', metavar='SÄÄNTÖ,...',
                    help='ohita luetellut sääntö-id:t (pilkulla erotettuna)')
+    p.add_argument('--only-rules', default='', metavar='SÄÄNTÖ,...',
+                   help='näytä vain luetellut sääntö-id:t (pilkulla erotettuna)')
     p.add_argument('--ignore-words', default='', metavar='SANA,...',
                    help='ohita luetellut sanat oikeinkirjoitustarkistuksessa (pilkulla erotettuna)')
     p.add_argument('--wordlist', metavar='TIEDOSTO',
@@ -154,9 +185,10 @@ def main(argv=None):
     p.add_argument('--diff', action='store_true', help='tulosta unified diff yksiselitteisistä korjauksista (ei muuta tiedostoa)')
     p.add_argument('--apply', action='store_true', help='tulosta teksti yksiselitteiset korjaukset sovellettuna stdoutiin (ei muuta tiedostoa)')
     p.add_argument('--stats', action='store_true', help='tulosta luettavuus- ja oikolukutilastot')
-    args = p.parse_args(argv)
-    if args.max_issues < 0:
-        p.error('--max-issues ei voi olla negatiivinen')
+    return p
+
+
+def _style_profile(args):
     from dataclasses import asdict
     from .style import StyleProfile
     base = asdict(StyleProfile.preset(args.profile))
@@ -164,6 +196,17 @@ def main(argv=None):
                  narrator=args.narrator, reader=args.reader,
                  max_sentence_words=args.max_sentence_words or base['max_sentence_words'],
                  officialese=args.officialese or base['officialese'])
+    if args.detect_repetition or base.get('detect_repetition'):
+        style['detect_repetition'] = True
+    return style
+
+
+def main(argv=None):
+    p = build_parser()
+    args = p.parse_args(argv)
+    if args.max_issues < 0:
+        p.error('--max-issues ei voi olla negatiivinen')
+    style = _style_profile(args)
     if args.add_word or args.remove_word or args.list_words:
         from .wordlist import add_user_word, load_user_words, remove_user_word, wordlist_path
         if args.add_word:
@@ -241,6 +284,7 @@ def main(argv=None):
         return 2
     fmt = args.format or ('json' if args.json else 'text')
     ignore_rules = {r.strip() for r in args.ignore_rules.split(',') if r.strip()} or None
+    only_rules = {r.strip() for r in args.only_rules.split(',') if r.strip()} or None
     ignore_words = {w.strip() for w in args.ignore_words.split(',') if w.strip()}
     if not args.no_user_wordlist:
         from .wordlist import load_user_words
@@ -294,6 +338,8 @@ def main(argv=None):
                            min_severity=args.min_severity)
         if md_spans:
             suggs = filter_masked_suggestions(suggs, md_spans)
+        if only_rules is not None:
+            suggs = [s for s in suggs if s.rule in only_rules]
         if fail_rank is not None and any(_SEV_RANK.get(s.severity, 0) >= fail_rank for s in suggs):
             should_fail = True
         if args.html:

@@ -42,7 +42,7 @@ Python: `check_text(text, style_profile={...})` or `StyleProfile` from
 replacement, with `STYLE_ACTOR` / `STYLE_PERSON` identifiers. Grammar and
 spelling diagnostics win on overlapping spans; style does not suppress them.
 
-## Sentence length and the `virkakieli` profile (v0.1.6)
+## Sentence length, profiles, `officialese`, and `detect_repetition`
 
 `max_sentence_words` (default 0 = off; CLI `--max-sentence-words N`, API
 `style_profile.max_sentence_words`, integer 0-200) adds `STYLE_SENTENCE_LENGTH`
@@ -53,9 +53,31 @@ over 15 words, consider splitting; there is no absolute limit and a long
 sentence can be clear. The message says so. Word count = word tokens in the
 sentence. The hint yields to any grammar/spelling flag on the same span.
 
-`--profile virkakieli` = prefer_active + 15 words. `--profile standard` (default)
-= no style hints. Not yet in the LibreOffice settings dialog (CLI, API and
-style.json only); Mac GUI is unverified anyway.
+Named style profiles (`punakyna/style.py`, `--profile`):
+
+- `standard` (default): no style hints.
+- `writing`: `max_sentence_words=22`.
+- `virkakieli`: `prefer_active=True`, `max_sentence_words=15`, `officialese=True`.
+- `selkokieli`: `prefer_active=True`, `max_sentence_words=12`, `officialese=True`.
+
+Opt-in style checks:
+
+- `officialese` (CLI `--officialese`, API `style_profile.officialese`): flags
+  heavy bureaucratic phrasing (`STYLE_OFFICIALESE`), such as `suorittaa` +
+  action noun (e.g. `suorittaa tarkastuksen` -> `tarkastaa`), light-verb pairs
+  (`tehdä päätös`, `antaa vastaus`, `asettaa tavoite`, `toteuttaa muutos`),
+  and bureaucratic postpositions (`puitteissa`, `toimesta`). Enabled by the
+  `virkakieli` and `selkokieli` presets or individually.
+- `detect_repetition` (CLI `--detect-repetition`, opt-in): flags repeated
+  words in close proximity (`STYLE_REPETITION`) so the writer can vary wording
+  if unintended. Off in all default presets.
+
+LibreOffice settings dialog (`adapters/libreoffice/xproofreader/punakyna_style_settings.py`)
+supports the profile presets (`standard`, `writing`, `virkakieli`, `selkokieli`,
+and `Mukautettu` / custom) alongside `prefer_active`, `officialese`,
+`max_sentence_words` (0-200), `narrator`, and `reader`. Switching the preset
+applies that preset's defaults on save while preserving `narrator` and `reader`.
+Mac GUI remains unverified separately.
 
 ## Deliberate limits
 
