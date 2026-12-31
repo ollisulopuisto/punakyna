@@ -16,7 +16,7 @@ from punakyna.pipeline import Suggestion
 SYNTH_TSV = '\n'.join([
     'Hakusana\tHomonymia\tSanaluokka\tTaivutustiedot',
     'suomen kieli\t\t\t',
-    'englannin kieli\t\t\t',
+    'albanian kieli\t\t\t',
     'alun perin\t\t\t',
     'tieto\t\tsubstantiivi\t1',
     'kone\t\tsubstantiivi\t48',
@@ -168,8 +168,8 @@ def test_cli_kotus_loads_once_and_flags_apart_only(monkeypatch, tmp_path, capsys
     kotus_dir = _build_kotus_dir(tmp_path)
     f1 = tmp_path / 'a.txt'
     f2 = tmp_path / 'b.txt'
-    f1.write_text('Opiskelen englanninkieli ja uusi tieto kone toimii.\n', encoding='utf-8')
-    f2.write_text('Hän opiskelee englanninkieli hyvin.\n', encoding='utf-8')
+    f1.write_text('Opiskelen albaniankieli ja uusi tieto kone toimii.\n', encoding='utf-8')
+    f2.write_text('Hän opiskelee albaniankieli hyvin.\n', encoding='utf-8')
 
     real_load = kotus.load_kotus_index
     load_count = []
@@ -199,7 +199,7 @@ def test_cli_kotus_loads_once_and_flags_apart_only(monkeypatch, tmp_path, capsys
 def test_cli_kotus_splits_implies_kotus(tmp_path, capsys):
     kotus_dir = _build_kotus_dir(tmp_path)
     doc = tmp_path / 'splits.txt'
-    text = 'Opiskelen englanninkieli ja uusi tieto kone toimii. Punainen auto tie johtaa metsään.\n'
+    text = 'Opiskelen albaniankieli ja uusi tieto kone toimii. Punainen auto tie johtaa metsään.\n'
     doc.write_text(text, encoding='utf-8')
 
     assert cli.main([
@@ -215,7 +215,7 @@ def test_cli_kotus_splits_implies_kotus(tmp_path, capsys):
         for d in data
         if d['rule'].startswith('COMPOUND_KOTUS_')
     ]
-    assert ('COMPOUND_KOTUS_APART', 'englanninkieli', ['englannin kieli']) in kotus_hits
+    assert ('COMPOUND_KOTUS_APART', 'albaniankieli', ['albanian kieli']) in kotus_hits
     assert ('COMPOUND_KOTUS_JOIN', 'tieto kone', ['tietokone']) in kotus_hits
     assert ('COMPOUND_KOTUS_JOIN', 'auto tie', ['autotie']) in kotus_hits
 
@@ -252,10 +252,10 @@ def test_cli_kotus_respects_markdown_masking(tmp_path, capsys):
     doc = tmp_path / 'note.md'
     text = (
         '```text\n'
-        'englanninkieli\n'
+        'albaniankieli\n'
         '```\n\n'
-        'Koodi `englanninkieli` ei hälytä.\n\n'
-        'Opiskelen englanninkieli hyvin.\n'
+        'Koodi `albaniankieli` ei hälytä.\n\n'
+        'Opiskelen albaniankieli hyvin.\n'
     )
     doc.write_text(text, encoding='utf-8')
 
@@ -269,8 +269,8 @@ def test_cli_kotus_respects_markdown_masking(tmp_path, capsys):
     data = json.loads(capsys.readouterr().out)
     hits = [d for d in data if d['rule'] == 'COMPOUND_KOTUS_APART']
     assert len(hits) == 1
-    assert text[hits[0]['start']:hits[0]['end']] == 'englanninkieli'
-    assert hits[0]['start'] == text.rfind('englanninkieli')
+    assert text[hits[0]['start']:hits[0]['end']] == 'albaniankieli'
+    assert hits[0]['start'] == text.rfind('albaniankieli')
 
 
 def test_cli_kotus_deduplicates_overlapping_spans(monkeypatch, tmp_path, capsys):
