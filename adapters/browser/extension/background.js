@@ -85,9 +85,14 @@ function renderSummary(resp) {
   if (resp.stats && typeof resp.stats === 'object') {
     const s = resp.stats;
     const statsEl = document.createElement('div');
-    statsEl.textContent =
+    let statsText =
       `Sanat: ${s.words ?? 0} · Virkkeet: ${s.sentences ?? 0} · ` +
       `LIX: ${s.lix ?? 0} · Lukuaika: ~${s.reading_time_sec ?? 0} s`;
+    const longSents = Number(s.long_sentences_gt15);
+    if (longSents > 0) {
+      statsText += ` · Pitkät (>15): ${s.long_sentences_gt15}`;
+    }
+    statsEl.textContent = statsText;
     Object.assign(statsEl.style, {
       marginBottom: '8px',
       paddingBottom: '6px',
@@ -146,6 +151,41 @@ function renderSummary(resp) {
       msg.textContent = typeof sg.message === 'string' ? sg.message : '';
       li.appendChild(meta);
       li.appendChild(msg);
+
+      const reps = Array.isArray(sg.replacements)
+        ? sg.replacements.filter((r) => typeof r === 'string' && r.trim().length > 0).slice(0, 3)
+        : [];
+      if (reps.length > 0) {
+        const repRow = document.createElement('div');
+        Object.assign(repRow.style, {
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '4px',
+          marginTop: '2px',
+          fontSize: '12px',
+          color: '#475569',
+        });
+        const arrow = document.createElement('span');
+        arrow.textContent = '→ ';
+        repRow.appendChild(arrow);
+        for (const rep of reps) {
+          const chip = document.createElement('span');
+          chip.textContent = rep;
+          Object.assign(chip.style, {
+            padding: '1px 5px',
+            borderRadius: '4px',
+            border: '1px solid #bbf7d0',
+            background: '#f0fdf4',
+            color: '#15803d',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            fontSize: '11px',
+          });
+          repRow.appendChild(chip);
+        }
+        li.appendChild(repRow);
+      }
+
       list.appendChild(li);
     }
     panel.appendChild(list);

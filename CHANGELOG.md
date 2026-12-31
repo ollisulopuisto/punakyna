@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Wave 11: Browser extension UX polish & `ignore_words` fast-path:**
+  - **Browser extension (`adapters/browser/extension/background.js`, `tests/test_browser_adapter.py`):**
+    Displayed up to 3 replacement chips (`→ ...`) and `Pitkät (>15): X` in the
+    floating summary panel (strictly via `textContent`, zero `innerHTML`; DOM
+    & XSS tests run via `node`, skipping cleanly if absent).
+  - **Pipeline `ignore_words` fast-path (`punakyna/pipeline.py`, `tests/test_pipeline_ignore_fastpath.py`):**
+    Precomputed `ignore_words_lower` once as a `frozenset` (handling single-use
+    generators) and skipped `voikko.spell()` / `voikko.suggest()` for ignored
+    tokens immediately (spy-verified `ignored: 3 → 0` calls; also prevents
+    suppressed `SPELL`/`SPELL_UNKNOWN` spans from accidentally masking
+    overlapping `VOIKKO_GC`/style/grammar diagnostics).
+
 - **Wave 10: Batch 9 rules (100 apart + 17 joined + 90 verbs), `client.py` hardening, and workbench filter recovery:**
   - **Batch 9 rules (`punakyna/rules.py`, `punakyna/registry.py`, `docs/coverage-map.md`, `tests/test_batch9_rules.py`):**
     Expanded `_SANAPARI_JOIN` (5 → **17**, +12), `_SANAPARI_APART` (86 → **100**,

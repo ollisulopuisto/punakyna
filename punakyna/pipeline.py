@@ -282,7 +282,7 @@ def _is_probably_name(tok):
 
 
 def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
-                          suggestion_cache=None):
+                          suggestion_cache=None, ignore_words_lower=None):
     out = []
     for tok in tokens:
         if not tok.is_word:
@@ -297,6 +297,8 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
         # Suorituskyky: käytetään tok.lower (_PipelineToken:in laskema arvo)
         # toistuvan w.lower()-kutsun sijasta.
         if tok.lower in _ABBREV:
+            continue
+        if ignore_words_lower is not None and tok.lower in ignore_words_lower:
             continue
         if w.isupper():
             continue  # lyhenne, esim. EU
@@ -440,11 +442,15 @@ def check_text(text, voikko=None, use_rules=True, use_spelling=True,
     """
     if min_severity is not None and min_severity not in _SEV_RANK:
         raise ValueError(f'tuntematon vakavuustaso: {min_severity!r}')
+    iw = (
+        frozenset(w.strip().lower() for w in ignore_words if w and w.strip())
+        if ignore_words else None
+    ) or None
     with _ENGINE_LOCK:
         suggs = _check_text_unlocked(text, voikko, use_rules, use_spelling,
-                                     use_gc, neural_backend, use_parser, style_profile)
-    if ignore_words or ignore_rules or min_severity:
-        iw = {w.strip().lower() for w in ignore_words if w and w.strip()} if ignore_words else None
+                                     use_gc, neural_backend, use_parser, style_profile,
+                                     ignore_words_lower=iw)
+    if iw or ignore_rules or min_severity:
         ir = set(ignore_rules) if ignore_rules else None
         rank = _SEV_RANK[min_severity] if min_severity is not None else -1
         filtered = []
@@ -579,7 +585,8 @@ def unified_diff_fixes(text, suggestions, filename='teksti', **kwargs):
 
 
 def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
-                         use_gc=True, neural_backend=None, use_parser=False, style_profile=None):
+                         use_gc=True, neural_backend=None, use_parser=False, style_profile=None,
+                         ignore_words_lower=None):
     profile = StyleProfile.from_value(style_profile)
     use_shared_cache = voikko is None
     voikko = voikko or get_voikko()
@@ -620,7 +627,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
                 tpos = tidx + tlen
         if use_spelling:
             out += _spelling_suggestions(sent_text, s_off, toks, voikko,
-                                         spell_cache, suggestion_cache)
+                                         spell_cache, suggestion_cache,
+                                         ignore_words_lower=ignore_words_lower)
         if use_rules:
             out += run_rules(sent_text, s_off, toks, voikko, cache,
                              before=text[max(0, s_off - 40):s_off])
