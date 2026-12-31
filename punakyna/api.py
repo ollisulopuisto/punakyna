@@ -306,12 +306,16 @@ def make_server(port=8377, host='127.0.0.1', token=None, allowed_origins=(),
             min_severity = payload.get('min_severity')
             if min_severity is not None and (not isinstance(min_severity, str) or min_severity not in _VALID_SEVS):
                 return self._send(400, {'error': 'virheellinen min_severity'})
+            use_suggest = payload.get('use_suggest', check_kwargs.get('use_suggest', True))
+            if not isinstance(use_suggest, bool):
+                return self._send(400, {'error': 'virheellinen use_suggest'})
             with engine_sem:  # rajaa samanaikaiset tarkistukset
                 try:
                     suggs = check_text(
                         text,
                         use_rules=payload.get('use_rules', check_kwargs.get('use_rules', True)),
                         use_spelling=payload.get('use_spelling', check_kwargs.get('use_spelling', True)),
+                        use_suggest=use_suggest,
                         use_parser=payload.get('use_parser', check_kwargs.get('use_parser', False)),
                         style_profile=payload.get('style_profile', check_kwargs.get('style_profile')),
                         ignore_words=ignore_words,

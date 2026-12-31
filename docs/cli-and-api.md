@@ -110,6 +110,10 @@ Muotojen yksityiskohdat:
 | --- | --- | --- |
 | `--no-rules` | lippu | Suorittaa vain oikeinkirjoitustarkistuksen (ohittaa sääntötason). |
 | `--no-spelling` | lippu | Suorittaa vain sääntötason (ohittaa oikeinkirjoituksen). |
+| `--no-suggest` | lippu | Ohittaa `voikko.suggest()`-korjausehdotukset (`SPELL`/`SPELL_UNKNOWN` säilyvät tyhjinä ehdotuksina; nopeampi massatarkistuksessa). |
+| `--kotus` | lippu | Ottaa käyttöön valinnaisen Kotus-yhdyssanatarkistimen (`COMPOUND_KOTUS_APART`, taso `info`; vaatii ensin `scripts/import_kotus.py`). |
+| `--kotus-splits` | lippu | Ottaa käyttöön myös erilleen kirjoitettujen yhdyssanojen prototyypin (`COMPOUND_KOTUS_JOIN`; sisältää `--kotus`-lipun). |
+| `--kotus-dir` | `DIR` | Kotus-hakemiston polku (oletus: `$PUNAKYNA_DATA/kotus` tai `~/.cache/punakyna/kotus`). |
 | `--parser` | lippu | Kokeellinen jäsentävä taso (vaatii `stanza` + `fin_tdt`, raskas). |
 | `--rules` | lippu | Listaa kaikki rekisteröidyt säännöt lähteineen (`--json` antaa JSON-listan). |
 | `--min-severity` | `error`, `warning`, `style`, `info` | Näyttää vain vähintään tämän vakavuustason havainnot. |
@@ -246,6 +250,7 @@ Pakolliset otsakkeet: `Content-Type: application/json`, `Content-Length` sekä
 | `text` | `string` (pakollinen) | Enintään `200 000` merkkiä (`MAX_TEXT`). |
 | `use_rules` | `bool` (oletus `true`) | Käytä sääntötasoa. |
 | `use_spelling` | `bool` (oletus `true`) | Käytä oikeinkirjoitusta. |
+| `use_suggest` | `bool` (oletus `true`) | Laske `voikko.suggest()`-ehdotukset (`false` nopeuttaa, mutta pitää `SPELL`/`SPELL_UNKNOWN`-havainnot). |
 | `use_parser` | `bool` (oletus `false`) | Kokeellinen jäsentävä taso (`stanza`). |
 | `style_profile` | `object \| null` | Tyyliprofiili (`prefer_active`, `officialese`, `narrator`, `reader`, `max_sentence_words`). Oletuksena palvelimelle annettu profiili. |
 | `ignore_words` | `string[] \| null` | Enintään `500` sanaa, kukin enintään `100` merkkiä. |
@@ -330,7 +335,7 @@ loopback-osoitteet):
 - `check(text, port=8377, host='127.0.0.1', token=None, use_rules=True,
   use_spelling=True, timeout=30, style_profile=None, ignore_words=None,
   ignore_rules=None, min_severity=None, include_stats=False,
-  include_fixed=False)` — palauttaa ehdotuslistan, tai koko JSON-vastauksen jos
+  include_fixed=False, app=None, use_suggest=True)` — palauttaa ehdotuslistan, tai koko JSON-vastauksen jos
   `include_stats` tai `include_fixed` on tosi.
 - `rules(port=8377, host='127.0.0.1', timeout=10)` — palauttaa sääntölistan
   (`GET /rules`).

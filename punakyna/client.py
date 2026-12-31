@@ -47,7 +47,7 @@ def check(text, port=DEFAULT_PORT, host='127.0.0.1', token=None,
           use_rules=True, use_spelling=True, timeout=30,
           style_profile=None, ignore_words=None, ignore_rules=None,
           min_severity=None, include_stats=False, include_fixed=False,
-          app=None):
+          app=None, use_suggest=True):
     """Tarkista teksti paikallisella palvelimella.
 
     Jos `app` annetaan eikä `token` ole määritelty, luetaan sovelluskohtainen
@@ -93,6 +93,8 @@ def check(text, port=DEFAULT_PORT, host='127.0.0.1', token=None,
         body['include_stats'] = True
     if include_fixed:
         body['include_fixed'] = True
+    if not use_suggest:
+        body['use_suggest'] = False
     payload = json.dumps(body).encode('utf-8')
     req = urllib.request.Request(
         f'{_base_url(host, port)}/check', data=payload,
