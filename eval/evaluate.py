@@ -13,6 +13,9 @@ from collections import Counter
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from punakyna.pipeline import check_text  # noqa
 
+# Vain info jaa pois: se on huomautus, ei virhevaite.
+FALSE_ALARM_SEVERITIES = ('error', 'warning', 'style')
+
 
 def load(path):
     with open(path, encoding='utf-8') as f:
@@ -47,7 +50,7 @@ def main():
             allow = set(item.get('allow_rules', []))
             suggs = check_text(item['text'], **kw)
             for s in suggs:
-                if s.severity in ('error', 'style'):
+                if s.severity in FALSE_ALARM_SEVERITIES:
                     if s.rule in allow:
                         known_fp[s.rule] += 1
                     else:
