@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **PR #92 (Wave 14 + PR #81–#91 review follow-ups):**
+  - **PR #81–#91 review follow-ups (`tests/test_review_followups_92.py`):**
+    - **#81 (`CHANGELOG.md`):** Removed duplicate #80 `import pytest` bullet and corrected `24/24` → `22/22` repo `.md` files.
+    - **#82 (`.github/workflows/ci.yml`):** Added `fetch-depth: 0` so baseline-pinned parity tests run in CI instead of skipping.
+    - **#83 (`kokopäivän`):** Verified against Kotus 2024 (`kokopäivä` is not a headword; kept `kokopäivän → koko päivän`).
+    - **#84 (`punakyna/pipeline.py`):** Verified all symbols outside `_FAST_TOK_RE` group 3 tokenize as `Token.UNKNOWN (4)` in `libvoikko 4.3.3`; documented `use_shared_cache` gate and non-word `lower` behavior.
+    - **#85 (`punakyna/rules.py`, `tests/test_batch9_rules.py`):** Removed `('yli', 'päätään') → 'ylipäätään'` (can match literal *"vesi nousi yli päätään"*); verified `todenperään` is not a Kotus 2024 headword while *toden perään* is a standard idiom.
+    - **#87 (`punakyna/api.py`):** Updated `--no-default-token` startup message to guide users to `--enroll-app <nimi>` (`_skip_suggest` 28-char cap intentionally kept; pinned by `test_cold_suggest.py`).
+    - **#88 (`.github/workflows/macos-app.yml`, `packaging/macos/build_app.py`):** `corresponding-sources` step now collects missing files and exits `1` instead of silently skipping; added `_list_staged_dylibs()` filtering `STAGING_LIBS` to regular/symlinked `.dylib` files only.
+    - **#89 (`punakyna/kotus.py`):** Added `MAX_KOTUS_BYTES = 64 * 1024 * 1024` bounded download read before SHA-256 verification.
+    - **#90 (`punakyna/cli.py`, `punakyna/pipeline.py`):** `--ignore-words` now filters `COMPOUND_KOTUS_*` findings; exported public `merge_suggestion_spans` and `overlaps_any` (aliases kept for compatibility) and switched `cli.py` to use them.
+    - **#91 (`tests/test_review_followups_92.py`):** Added compound-noun guard tests for `suomenkielioppi` / `suomenkielinen` (`drag show` confirmed open in Kotus 2024).
+  - **Wave 14 content expansion (`tests/test_content_wave14.py`, `tests/test_style_wave14.py`):**
+    - **`TYPO_SANAPARI` (`punakyna/rules.py`):** `_SANAPARI_APART` 153 → **198** (+45 remaining Kotus 2024 + Voikko verified language-name compounds; **100% of unambiguous Kotus 2024 multiwords where Voikko accepts the closed join are now built-in** — only the 8 `~` dual-form variants remain). `_SANAPARI_JOIN` 17 → **16** (after removing `('yli', 'päätään')`).
+    - **`PERFECT_PASSIVE_PARTICIPLE` (`punakyna/rules.py`):** `_INTRANSITIVE_NUT` 104 → **119** (+15 Voikko-verified strictly intransitive verbs).
+    - **`STYLE_PLEONASM` (`punakyna/rules.py`):** Expanded 6 → **21** (+15 unambiguous pleonasms).
+    - **`STYLE_OFFICIALESE` (`punakyna/style.py`):** `_SUORITTAA_VERB` 33 → **49** unique target verbs (99 nom+gen keys, +16 pairs), `_LIGHT_VERB_NOUN` 28 → **42** pairs (84 nom+gen keys, +14 pairs; 41 unique `(verb, target)`), `_IDIOMATIC_TOIMESTA_VERBS` 4 → **6** (`erota`, `luopua` added — fixes live FPs on *"Hän erosi/luopui toimesta"*).
+    - **Test update (`tests/test_kotus_cli_and_nosuggest.py`):** Switched synthetic Kotus fixture word to `näin päin` / `näinpäin` (one of the 8 `~` variants permanently excluded from `TYPO_SANAPARI` and clean under `VOIKKO_GC`).
+    - **Wikipedia sweep (12 articles / 50,068 words):** `standard`: `TYPO_SANAPARI` 0 hits, `PERFECT_PASSIVE_PARTICIPLE` 0 hits, `STYLE_PLEONASM` 0 hits; `virkakieli`: `STYLE_OFFICIALESE` 0 hits (0 FP across all four). `eval/evaluate.py` 0 / 41 false alarms.
+
 - **PR #91 (Wave 13): Kotus-verified `TYPO_SANAPARI` (+53), `PERFECT_PASSIVE_PARTICIPLE` (+14), `STYLE_OFFICIALESE` (+22 pairs), and `"siinä missä"` comma guard:**
   - **`TYPO_SANAPARI` (`punakyna/rules.py`, `tests/test_content_wave13.py`):**
     Expanded `_SANAPARI_APART` from 100 → **153** (+53 Kotus 2024 + Voikko verified
@@ -257,10 +277,7 @@
     `1.35×`), `TODO.md` `1.8990 → 1.6065 ms` (`−15.4%`), `README.md`
     `0.6886 → 0.6230 ms` (`−9.5%`), `unclosed_runs_100k` `4.3194 → 0.9348 ms`
     (`−78.4%`, `4.62×`, 11-round A/B), `sparse_prose_50k` `0.4241 → 0.3914 ms`
-    (`−7.7%`). 100% byte-for-byte parity on 24/24 repo `.md` files + edge cases.
-  - **Test fix (`tests/test_report_workbench.py`):** Added missing
-    `import pytest` for the `pytest.skip('node puuttuu')` guard (caught by
-    `ruff check .`).
+    (`−7.7%`). 100% byte-for-byte parity on 22/22 repo `.md` files + edge cases.
 
 - **Interactive HTML editing workbench, reproducible `scripts/bench.py`, and Verified Rules Batch 7 (78 total: 74 `verified`):**
   - **Interactive offline HTML workbench (`punakyna/report.py`, `tests/test_report_workbench.py`):**

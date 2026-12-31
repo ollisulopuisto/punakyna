@@ -424,7 +424,7 @@ def serve(port=8377, host='127.0.0.1', token_path=TOKEN_PATH, style_profile=None
         if allow_default_token:
             print(f'Tunnus: {Path(token_path)} (oikeudet 0600) - sovitukset lukevat sen sieltä.')
         else:
-            print('Jaettu perus-tunnus pois käytöstä (--no-default-token): vain rekisteröidyt sovellustunnukset kelpaavat.')
+            print('Jaettu perus-tunnus pois käytöstä (--no-default-token): vain rekisteröidyt sovellustunnukset kelpaavat (luo ensimmäinen komennolla --enroll-app <nimi>).')
     if exit_with_parent:
         def watch_parent():
             import sys

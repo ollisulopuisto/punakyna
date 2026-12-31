@@ -20,6 +20,7 @@ from .rules import Suggestion
 
 KOTUS_2024_URL = 'https://kaino.kotus.fi/lataa/nykysuomensanalista2024.txt'
 KOTUS_2024_SHA256 = 'bfa3d6a630fdff100d7765ee057f55f9b5b0c25045dbdfa809d3e4d1b4473cb3'
+MAX_KOTUS_BYTES = 64 * 1024 * 1024
 KOTUS_LICENSE = 'CC BY 4.0'
 KOTUS_ATTRIBUTION = (
     'Nykysuomen sanalista 2024, Kotimaisten kielten keskus (Kotus), '
@@ -151,7 +152,11 @@ def import_kotus(
             headers={'User-Agent': 'punakyna-kotus-importer/0.1 (github.com/ollisulopuisto/punakyna)'},
         )
         with urllib.request.urlopen(req, timeout=60) as resp:
-            raw_bytes = resp.read()
+            raw_bytes = resp.read(MAX_KOTUS_BYTES + 1)
+        if len(raw_bytes) > MAX_KOTUS_BYTES:
+            raise ValueError(
+                f'Kotus-lataus ylittää kokorajan ({MAX_KOTUS_BYTES} tavua)'
+            )
         source_desc = url
 
     digest = hashlib.sha256(raw_bytes).hexdigest()

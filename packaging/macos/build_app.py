@@ -80,6 +80,14 @@ def install_punakyna(python):
     run('uv', 'pip', 'install', '--python', python, '--no-cache', REPO)
 
 
+def _list_staged_dylibs(staging_dir):
+    """Return sorted regular/symlinked .dylib filenames from staging_dir."""
+    return [
+        name for name in sorted(os.listdir(staging_dir))
+        if name.endswith('.dylib') and os.path.isfile(os.path.join(staging_dir, name))
+    ]
+
+
 def stage_voikko(dest, skip_sources):
     """libvoikko + dependency closure from Homebrew, the dictionary, licences."""
     import ci_collect_macos as collect
@@ -94,7 +102,7 @@ def stage_voikko(dest, skip_sources):
         # ci_collect_macos.py owns the brew-package license mapping; calling it
         # once here avoids a redundant stage_dylibs() pass and duplication.
         collect.main()
-        libs = sorted(os.listdir(collect.STAGING_LIBS))
+        libs = _list_staged_dylibs(collect.STAGING_LIBS)
     lib_dir = os.path.join(dest, 'lib')
     os.makedirs(lib_dir, exist_ok=True)
     for name in libs:

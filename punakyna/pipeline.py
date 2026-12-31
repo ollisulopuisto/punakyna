@@ -235,6 +235,8 @@ _FAST_TOK_RE = re.compile(
     r'([!"(),\-./:;?\[\]{}–—”“])|'
     r'(.)'
 )
+# Note: symbols in _FAST_SENT_RE outside group 3 ($ % + < = > ^ _ ` | ~ € £ § ° → − ×)
+# are tokenized as Token.UNKNOWN (4) by libvoikko 4.3.3, matching group 4 exactly.
 _FAST_TOK_TYPES = (0, Token.WORD, Token.WHITESPACE, Token.PUNCTUATION, Token.UNKNOWN)
 _TOKEN_WORD = Token.WORD
 
@@ -432,12 +434,16 @@ def _merge_spans(items):
     return tuple(starts), tuple(ends)
 
 
-def _overlaps_any(start, end, merged):
+def overlaps_any(start, end, merged):
     starts, ends = merged
     if not starts:
         return False
     idx = bisect_left(starts, end) - 1
     return idx >= 0 and ends[idx] > start
+
+
+merge_suggestion_spans = _merge_spans
+_overlaps_any = overlaps_any
 
 
 def check_text(text, voikko=None, use_rules=True, use_spelling=True,
@@ -625,6 +631,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
         if s_off < 0:
             s_off = pos
         pos = s_off + slen
+        # Fast tokenizer runs only with the default libvoikko engine so custom
+        # caller-supplied voikko mocks retain their own tokens() behavior.
         toks = _fast_tokenize_sentence(sent_text) if use_shared_cache else None
         if toks is None:
             toks = []
@@ -640,6 +648,8 @@ def _check_text_unlocked(text, voikko=None, use_rules=True, use_spelling=True,
                     tidx = tpos
                 ttype = t.tokenType
                 is_word = ttype == wtype
+                # Non-word tokens (incl. lone uppercase UNKNOWN chars) keep original
+                # case in `lower`; rules/style only compare `tok.lower` when `is_word`.
                 append_tok(pt(tt, tidx, tidx + tlen, ttype,
                               is_word, tt.lower() if is_word else tt))
                 tpos = tidx + tlen

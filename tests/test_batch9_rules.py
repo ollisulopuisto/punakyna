@@ -16,7 +16,6 @@ def _hits(text, rule):
 
 _NEW_JOIN = [
     ('etu', 'käteen', 'etukäteen'),
-    ('yli', 'päätään', 'ylipäätään'),
     ('yli', 'päätänsä', 'ylipäätänsä'),
     ('ohi', 'mennen', 'ohimennen'),
     ('sivu', 'mennen', 'sivumennen'),
