@@ -5,7 +5,13 @@
 1. Download `punakyna-full-macos.oxt` from the
    [latest release](https://github.com/ollisulopuisto/punakyna/releases/latest)
    and open it, or add it in Tools > Extensions. Restart LibreOffice.
-2. Later versions: Tools > Extensions > **Check for Updates**. LibreOffice's own
+   Everything the checker needs is inside the package: engine, Finnish
+   dictionary and native libraries. No Homebrew, terminal, accounts or setup.
+2. Write in Finnish: the text's language must be Finnish, which a
+   Finnish-locale document already is. Try `Me olen likaisia.` with F7 — the
+   suggestion is `olen` → `olemme`. The same fixes appear in the right-click
+   menu and as underlines while you type.
+3. Later versions: Tools > Extensions > **Check for Updates**. LibreOffice's own
    automatic update check, if enabled, looks at extensions too. It asks before
    installing; nothing is replaced silently.
 
@@ -13,30 +19,26 @@ Updates come from a small feed file, `punakyna.update.xml`, on the fixed
 `update-feed` release. The release workflow rewrites it after each publication.
 Test builds from before 0.1.12 point to an older address and must be replaced by hand once.
 
-## Bundled macOS test package
+## Upgrading from the old server-based extension
+
+For installs older than 0.1.33 that used a manually started server:
+
+1. Stop the old Punakynä server with Ctrl+C, or restart the Mac. This one-time
+   cleanup prevents server fallback from hiding a bundled engine failure.
+2. Remove the old Punakynä extension in Tools > Extension Manager, quit
+   LibreOffice completely, then add `punakyna-full-macos.oxt`.
+
+## What is verified, and what is not
 
 The Apple-silicon OXT bundles the Python engine, arm64 native libraries,
-Finnish dictionary and component license texts. Normal use needs no checkout,
-Homebrew, pip, enrollment or manually started server. Intel Macs are not
-covered by this build.
+Finnish dictionary and component license texts. Intel Macs are not covered.
 
-1. Stop the old manually started Punakynä server with Ctrl+C, or restart the
-   Mac. This one-time cleanup prevents server fallback from hiding a bundled
-   engine failure during testing.
-2. Remove the old Punakynä extension in Tools > Extension Manager, then quit
-   LibreOffice completely.
-3. Add `punakyna-full-macos.oxt` in Extension Manager and restart LibreOffice.
-4. Set the document language to Finnish. Test `Me olen likaisia.` with F7.
-   The expected suggestion is `olen` to `olemme`. Check the right-click menu
-   too, and verify that applying the suggestion changes the document.
-
-Validation limits: the bundled engine loaded and checked text standalone in
-macOS CI with no Homebrew library fallback. That is not a test inside
-LibreOffice.app. Native loading, bundled Python compatibility, and applying a
-correction in macOS LibreOffice still require the user's test. The earlier
-manual-server path did show an F7 explanation and suggestion, a blue grammar
-underline, and the context-menu suggestion on the user's Mac. Correction
-application was not confirmed.
+Verified in CI on every release: the bundled engine loads and checks text
+standalone with no Homebrew fallback, and in a real LibreOffice.app on a
+GitHub macOS runner the extension installs, is called through UNO, produces
+the expected suggestion, applies a correction programmatically, and reports
+version updates. Not verified: the F7 dialog, visible underlines and applying
+a fix through the UI on a user's own Mac.
 
 The extension prefers the local engine and can fall back to a configured
 loopback server. `PUNAKYNA_LO_MODE=local` forces local mode;

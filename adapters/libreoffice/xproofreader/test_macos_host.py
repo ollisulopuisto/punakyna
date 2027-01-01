@@ -173,7 +173,11 @@ def main():
     program = args.app / 'Contents/MacOS'
     print('Host platform:', platform.platform(), platform.machine(), flush=True)
     subprocess.run([str(program / 'soffice'), '--version'], check=True)
-    env = dict(os.environ, PUNAKYNA_LO_MODE='local')
+    # Out of the box: auto mode, no environment variables. If the bundled
+    # engine fails, the runner has no token, so there is no server fallback
+    # and the test fails visibly instead.
+    env = dict(os.environ)
+    env.pop('PUNAKYNA_LO_MODE', None)
     for name in ('PUNAKYNA_LIBVOIKKO_PATH', 'PUNAKYNA_VOIKKO_DICTIONARY_PATH'):
         env.pop(name, None)
     # Fail closed if the old server is available: no masking by server fallback.
