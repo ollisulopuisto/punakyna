@@ -63,11 +63,17 @@ def test_prepare_updates_every_file_and_the_changelog(tree):
 
 def test_prepare_refuses_empty_changelog_and_old_version(tree):
     release = _load()
-    # Ei riipu repositorion tilasta: Unreleased-osio kirjoitetaan itse puuttumaan.
+    # Pin version files to 1.0.0 so the test does not depend on the repo's
+    # actual calver version.
+    for rel in release.VERSION_FILES:
+        path = tree / rel
+        text, m = release._match(str(tree), rel)
+        path.write_text(text[: m.start(1)] + '1.0.0' + text[m.end(1):], encoding='utf-8')
+    # No Unreleased section.
     (tree / 'CHANGELOG.md').write_text(
         '# Changelog\n\n## 0.1.33 (2026-12-31)\n\n- Jotain.\n', encoding='utf-8')
     with pytest.raises(SystemExit, match='Unreleased'):
-        release.prepare(tree, '9.9.9', '2027-01-02')
+        release.prepare(tree, '2.0.0', '2027-01-02')
     with pytest.raises(SystemExit, match='suurempi'):
         release.prepare(tree, '0.0.1', '2027-01-02')
 
