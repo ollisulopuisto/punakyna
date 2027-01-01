@@ -96,15 +96,24 @@ _MSG_AUTH = ('Punakynä hylkäsi sovellustunnuksen. Rekisteröi uudelleen '
              '--enroll-app libreoffice')
 
 
-def _msg_no_engine(local_err, server_err):
+def _msg_no_engine(local_err, server_err, bundled=False):
     parts = ['Punakynä: kieliopin tarkistus ei käytössä.']
     if local_err:
         parts.append('Paikallinen moottori ei latautunut: %s.'
                      % str(local_err)[:200])
-        parts.append('Asenna joko LibreOfficen Voikko-lisäosa '
-                     '(extensions.libreoffice.org - tuplaklikkaa .oxt) '
-                     'tai päätteessä: brew install libvoikko voikko-fi - '
-                     'ja käynnistä LibreOffice uudelleen.')
+        if bundled:
+            # Paketoidussa laajennuksessa moottori tulee .oxt:n mukana:
+            # oikea korjaus on tuorein paketti, ei erillinen asennus.
+            parts.append(
+                'Lataa tuorein punakyna-full-macos.oxt osoitteesta '
+                'github.com/ollisulopuisto/punakyna/releases ja asenna se '
+                'Laajennusten hallinnassa uudelleen. Jos vika toistuu, '
+                'ilmoita siitä: github.com/ollisulopuisto/punakyna/issues.')
+        else:
+            parts.append('Asenna joko LibreOfficen Voikko-lisäosa '
+                         '(extensions.libreoffice.org - tuplaklikkaa .oxt) '
+                         'tai päätteessä: brew install libvoikko voikko-fi - '
+                         'ja käynnistä LibreOffice uudelleen.')
     if server_err:
         parts.append('Palvelinvaraus ei myöskään toiminut: %s.'
                      % str(server_err)[:150])
@@ -438,7 +447,13 @@ class PunakynaProofreader(unohelper.Base, XProofreader, XServiceInfo,
             self._token = token
             self._mode = 'server'
             return self._mode
-        self._setup_fail = (_msg_no_engine(local_err, None),
+        bundled = False
+        try:
+            from punakyna.voikko_gc import _bundled_native_dir
+            bundled = _bundled_native_dir() is not None
+        except Exception:
+            pass
+        self._setup_fail = (_msg_no_engine(local_err, None, bundled=bundled),
                             time.monotonic())
         self._mode = 'fail'
         return self._mode

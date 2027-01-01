@@ -1,3 +1,3 @@
-Punakynä - local Finnish proofreading for Writer (grammar and spelling), running against the Punakynä server on 127.0.0.1. Text never leaves the machine. Requires the server running and an enrolled app token (see README).
+Finnish grammar and spelling proofreading for Writer. Runs locally inside LibreOffice with the bundled Finnish dictionary. Set the text language to Finnish. Updates: Tools > Extensions > Check for Updates.
 
-Paikallinen suomen oikoluku Writeriin (kielioppi ja oikeinkirjoitus) paikallista Punakynä-palvelinta vasten (127.0.0.1). Teksti ei lähde koneelta. Edellyttää käynnissä olevan palvelimen ja rekisteröidyn sovellustunnuksen (ks. README).
+Suomen kieliopin ja oikeinkirjoituksen tarkistus Writerille. Toimii paikallisesti LibreOfficen sisällä, suomen sanasto mukana. Aseta tekstin kieleksi suomi. Päivitykset: Työkalut > Laajennukset > Tarkista päivitykset.

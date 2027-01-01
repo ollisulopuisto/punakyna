@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **LibreOffice extension works out of the box (macOS):** the Extension Manager
+  description no longer tells users to start a server or enroll a token (the
+  bundled OXT never needed that). If the bundled engine fails to load, the
+  in-document error now tells bundled users to reinstall the latest OXT instead
+  of installing Voikko or Homebrew. The CI host test now runs in auto mode with
+  no environment variables, proving the out-of-the-box path in real LibreOffice.
 ## 0.1.33 (2026-12-31)
 
 - **LibreOffice extension is now part of every release.** Install
