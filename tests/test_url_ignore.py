@@ -30,6 +30,7 @@ def test_www_domain_is_ignored():
     for t in (
         'Käy www.esimerkki.fi.',
         'Sivusto www.oma-sivu.org on auki.',
+        'Palvelin osoitteessa www.2.fi.',
     ):
         assert _rules(t) == [], t
 

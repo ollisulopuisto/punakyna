@@ -309,7 +309,7 @@ _RE_MULTI_CAMEL = re.compile(r'[a-zåäö][A-ZÅÄÖ].*[a-zåäö][A-ZÅÄÖ]')
 # voivat olla koodia, jossa kirjoitusvirhe on mahdollinen.
 _RE_URL_TOKEN = re.compile(
     r'://'
-    r'|\bwww\.[A-Za-zÅÄÖåäö]'
+    r'|\bwww\.[A-Za-z0-9ÅÄÖåäö]'
     r'|\b(?:https?|ftp|ftps)\b'
 )
 
