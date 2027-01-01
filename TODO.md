@@ -1,5 +1,14 @@
 # TODO
 
+## 2027-01-01: LibreOffice-laajennus toimii suoraan asennuksesta
+
+- Tehty (`tests/test_lo_out_of_box.py`): Extension Managerin kuvaus ei enää käskettänyt
+  palvelinta/tunnusta; paketoidun moottorin virheviesti neuvoo asentamaan tuoreimman OXT:n
+  (ei brew/Voikko-ohjetta); CI:n isäntätesti ajaa auto-tilassa ilman ympäristömuuttujia;
+  README:n asennusohje on kaksi vaihetta, siivous vain päivitysosiolle.
+- Ainoa sallittu käyttäjäaskel: tekstin kieli on suomi (esim. suomenkielinen asiakirja).
+- Seuraavaksi: F7/alleviivaus Macin LibreOfficessa käyttäjän koneessa.
+
 ## 2026-12-31 (0.1.33): automaattinen julkaisu, LibreOffice-päivitykset & dev-osan löydöt
 
 - Tehty:

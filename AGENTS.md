@@ -1,5 +1,9 @@
 # Agent instructions
 
+- 2027-01-01 (lo/out-of-box): the LO extension's user-facing texts (package-description.txt,
+  setup error, README) no longer mention the obsolete server flow; the CI host test runs in
+  auto mode with no env vars. One legitimate user step remains: text language must be Finnish.
+  Next: F7/underline GUI validation on a real Mac.
 - **Releasing:** log changes under `## Unreleased` in `CHANGELOG.md`, run
   `python3 scripts/release.py prepare X.Y.Z` and open a PR. **Merging a version change
   to main publishes it** (`.github/workflows/release.yml`: tests, app, OXT, publish,
