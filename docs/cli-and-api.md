@@ -274,6 +274,16 @@ curl -s http://127.0.0.1:8377/check \
 Jokainen `suggestions`-alkio sisältää kentät `rule`, `category`, `severity`,
 `start`, `end`, `message` ja `replacements`.
 
+Kielioppiosumissa (`VOIKKO_GC`) `replacements` on täytetty vain, kun korjaus
+on mekaanisesti yksiselitteinen: iso alkukirjain (`tämä` → `Tämä`),
+ylimääräinen väli tai pilkku, toistuva sana ja virkkeen loppuun jäänyt
+sidesana silloin kun sitä edeltää pilkku, sana tai numero (`Osta maitoa, ja.` →
+`Osta maitoa.`, `Minä menen ja.` → `Minä menen.`).
+Muut kielioppikoodit
+(verbimuoto, kieltoverbi, rakenneheuristiikat) antavat vain selityksen.
+URL-, sähköposti- ja polkutunnisteen kirjainkotoa ei ehdoteta korjattavaksi,
+koska se rikkoisi tunnisteen.
+
 Kun `include_stats` on `true` (tai CLI:ssä `--stats`), `stats`-olio sisältää
 kentät: `chars`, `chars_no_spaces`, `words`, `unique_words`,
 `type_token_ratio`, `sentences`, `paragraphs`, `avg_words_per_sentence`,

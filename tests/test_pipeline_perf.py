@@ -173,6 +173,16 @@ def test_check_text_parity_vs_baseline_commit():
                     assert (g.severity, g.start, g.end) == ('error', e.start, e.end), (name, g, e)
                     assert tuple(g.replacements) == tuple(e.replacements), (name, g, e)
                     continue
+                if (g.rule == e.rule == 'VOIKKO_GC' and e.replacements == []
+                        and g.replacements == ['']):
+                    # Intentional (punakyna/autofix.py): a grammar finding whose
+                    # only correction is mechanical now carries it, and the span
+                    # may cover the comma in front of a trailing conjunction
+                    # ("maitoa, ja." -> "maitoa.").
+                    assert g.message == e.message, (name, g, e)
+                    assert g.start <= e.start and g.end == e.end, (name, g, e)
+                    assert text[g.start:e.start].strip(' ,\t') == '', (name, g, e)
+                    continue
                 # Core diagnostic fields must always match 100%.
                 assert _tuple_key(g)[:6] == _tuple_key(e)[:6], f'Parity mismatch vs {BASELINE_COMMIT} on {name}: {g!r} vs {e!r}'
                 if g.rule in ('SPELL', 'SPELL_UNKNOWN') and pipeline._skip_suggest(text[g.start:g.end]):

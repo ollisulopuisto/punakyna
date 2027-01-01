@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Grammar findings carry the fix when the fix is mechanical:** a dangling
+  conjunction at the end of a sentence is reported with the correction that deletes it
+  (`Osta maitoa, ja.` → `Osta maitoa.`), when a comma or a word comes before it. After
+  other punctuation the deletion would leave that mark dangling (`Tämä on loppu. Ja.` →
+  `Tämä on loppu..`), so those stay explanation-only. The other grammar codes keep the correction
+  libvoikko already gives (capitalisation, extra space, repeated word). Codes with no
+  mechanical correction (verb form, negation, the structure heuristics) still give the
+  explanation only.
+- **No fix that would break a token:** a URL, an email address or a path is never
+  offered a correction that changes its letter case (`https://...` is not "fixed" to
+  `Https://...`). The finding itself stays; only the suggestion is withheld.
+
 ## 2027.1.1 (2027-01-01)
 
 - **LibreOffice extension works out of the box (macOS):** the Extension Manager

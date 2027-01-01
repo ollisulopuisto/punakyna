@@ -1,5 +1,11 @@
 # Agent instructions
 
+- 2027-01-01 (autofix): grammar findings carry a mechanical fix where one exists
+  (`punakyna/autofix.py`): a trailing conjunction after a comma or a word is deleted
+  (`, ja.` → `.`), and a
+  missing capitalisation / extra space / repeated word gets a fallback when libvoikko
+  gives none; a URL, email or path is never offered a case fix (`tests/test_autofix.py`).
+  Next: F7/underline GUI validation on a real Mac (unchanged).
 - 2027-01-01 (lo/out-of-box): the LO extension's user-facing texts (package-description.txt,
   setup error, README) no longer mention the obsolete server flow; the CI host test runs in
   auto mode with no env vars. One legitimate user step remains: text language must be Finnish.
