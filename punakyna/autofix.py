@@ -98,18 +98,21 @@ def gc_fix(text, code, start, length):
 
 
 def _drop_trailing_conjunction(text, start, end):
-    """Poista loppuva sidesana ja sitä edeltävä pilkku välilyönteineen.
+    """Poista loppuva sidesana vain, kun sitä edeltää pilkku.
 
     "Osta maitoa, ja." -> "Osta maitoa."  (span 11-15)
-    "Minä menen ja."   -> "Minä menen."   (span 10-13)
+
+    Muuten korjaus ei ole yksiselitteinen: pelkän sidesanan poistaminen
+    jättäisi edellisen välimerkin roikkumaan ("Tämä on loppu. Ja." ->
+    "Tämä on loppu..", "Osta maitoa; ja." -> "Osta maitoa;."), joten ne
+    osumat jäävät selitykseksi ilman ehdotusta.
     """
     s = start
     while s > 0 and text[s - 1] in ' \t':
         s -= 1
-    if s > 0 and text[s - 1] == ',':
-        s -= 1
-        while s > 0 and text[s - 1] in ' \t':
-            s -= 1
-    if s == start:
+    if s == 0 or text[s - 1] != ',':
         return None
+    s -= 1
+    while s > 0 and text[s - 1] in ' \t':
+        s -= 1
     return Fix(s, end, [''], FIX_DELETE)

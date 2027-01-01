@@ -44,12 +44,29 @@ def test_trailing_conjunction_gets_delete_fix(monkeypatch):
     assert fixed == 'Osta maitoa.'
 
 
-def test_trailing_conjunction_without_comma(monkeypatch):
+@pytest.mark.parametrize('text,start,sep', [
+    ('Tämä on loppu. Ja.', 15, '.'),
+    ('Osta maitoa; ja.', 13, ';'),
+    ('Tämä on loppu: ja.', 15, ':'),
+    ('Tämä on loppu – ja.', 16, '–'),
+    ('Osta maitoa! ja.', 13, '!'),
+    ('Osta maitoa? ja.', 13, '?'),
+])
+def test_trailing_conjunction_without_a_comma_gets_no_fix(monkeypatch, text, start, sep):
+    assert text[start - 2] == sep and text[start - 1] == ' ', (text, start)
+    # Ilman pilkkua poistaminen rikkoisi virkkeen: "Tämä on loppu. Ja." ->
+    # "Tämä on loppu..", "Osta maitoa; ja." -> "Osta maitoa;.". Nämä jäävät
+    # selitykseksi ilman ehdotusta.
+    suggs = _suggs(monkeypatch, text, [GcError(code=16, start=start, length=2)])
+    assert suggs[0].replacements == []
+    assert (suggs[0].start, suggs[0].end) == (start, start + 2)
+
+
+def test_trailing_conjunction_after_a_word_gets_no_fix(monkeypatch):
+    # Sama sääntö ilman välimerkkiä: vain pilkullinen muoto korjataan.
     text = 'Minä menen ja.'
     suggs = _suggs(monkeypatch, text, [GcError(code=16, start=11, length=2)])
-    assert suggs[0].replacements == ['']
-    assert (suggs[0].start, suggs[0].end) == (10, 13)
-    assert apply_fixes(text, suggs, severities=('style',))[0] == 'Minä menen.'
+    assert suggs[0].replacements == []
 
 
 def test_conjunction_at_text_start_gets_no_fix(monkeypatch):
