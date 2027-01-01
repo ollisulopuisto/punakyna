@@ -11,6 +11,7 @@ from bisect import bisect_left
 import re
 import threading
 
+from .autofix import gc_fix, is_token_like
 from .backend_voikko import get_native_handle, get_voikko
 from .rules import Suggestion, check_typography, run_rules
 from .style import StyleProfile, check_repetition, check_style, excluded_text
@@ -182,18 +183,27 @@ def _voikko_gc_suggestions(text):
             end = start + e.length
             if _is_url(start, end):
                 continue
+            frag = text[start:end]
             if (e.code == 8 and start > 0
                     and text[start:start + 1].isupper()):
                 continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
             if e.code == 2:
-                frag = text[start:start + e.length]
                 if '\n' in frag and not frag.strip(' \t\r\n'):
                     continue  # kappaleenvaihto (\n\n) ei ole kaksoisvälilyönti
             cat, sev = _GC_KIND.get(e.code, ('grammar', 'info'))
+            replacements = list(e.suggestions)
+            if e.code in (6, 7) and is_token_like(frag):
+                replacements = []  # tunnisteen kirjainkotoa ei korjata
+            if not replacements:
+                # libvoikko ei ehdota mitään: tuotetaan mekaaninen korjaus,
+                # jos sellainen on yksiselitteinen (ks. punakyna/autofix.py).
+                fix = gc_fix(text, e.code, start, e.length)
+                if fix is not None:
+                    start, end, replacements = fix.start, fix.end, fix.replacements
             out.append(Suggestion(
                 rule='VOIKKO_GC', category=cat, severity=sev,
-                start=start, end=start + e.length,
-                message=e.message, replacements=e.suggestions))
+                start=start, end=end,
+                message=e.message, replacements=replacements))
     return out
 
 _ABBREV = {

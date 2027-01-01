@@ -1,5 +1,20 @@
 # TODO
 
+## 2027-01-01: kielioppiosumien korjausehdotukset
+
+- Tehty (`punakyna/autofix.py`, `tests/test_autofix.py`): libvoikko antaa korjauksen
+  koodeille 2, 3, 7 ja 8, mutta ei koodille 16 — virkkeen loppuun jäänyt sidesana
+  poistetaan nyt ehdotuksella, joka kattaa myös edeltävän pilkun (`Osta maitoa, ja.` →
+  `Osta maitoa.`). Koodeille 2, 3, 7 ja 8 on varakorjaus siltä varalta, ettei libvoikko
+  ehdota mitään.
+- Tehty: tunnisteen (URL, sähköposti, polku) kirjainkotoa ei ehdoteta korjattavaksi
+  (koodit 6 ja 7) — lauseen alussa oleva `https://...` sai ennen ehdotuksen
+  `Https://...`. Löydöksen poistaminen kokonaan tuli PR #100:ssä; tämä koskee vain
+  korjausehdotusta.
+- Ei muutettu: koodit 13–15 (verbimuoto, kieltoverbi) ja 17–18 (rakenneheuristiikat)
+  antavat edelleen vain selityksen, koska korjaus ei ole yksiselitteinen.
+- Seuraavaksi: F7/alleviivaus Macin LibreOfficessa käyttäjän koneessa (ennallaan).
+
 ## 2027-01-01: LibreOffice-laajennus toimii suoraan asennuksesta
 
 - Tehty (`tests/test_lo_out_of_box.py`): Extension Managerin kuvaus ei enää käskettänyt
