@@ -53,12 +53,18 @@ def test_check_reports_the_file_that_differs(tree):
 
 def test_prepare_updates_every_file_and_the_changelog(tree):
     release = _load()
+    # Pin version files to 1.0.0 so the test does not depend on the repo's
+    # actual calver version.
+    for rel in release.VERSION_FILES:
+        path = tree / rel
+        text, m = release._match(str(tree), rel)
+        path.write_text(text[: m.start(1)] + '1.0.0' + text[m.end(1):], encoding='utf-8')
     log = tree / 'CHANGELOG.md'
     log.write_text(log.read_text().replace('# Changelog\n', '# Changelog\n\n## Unreleased\n\n- Uusi asia.\n', 1))
-    release.prepare(tree, '9.9.9', '2027-01-02')
-    assert release.check(tree) == '9.9.9'
-    assert '## 9.9.9 (2027-01-02)' in log.read_text()
-    assert release.notes(tree, '9.9.9').strip() == '- Uusi asia.'
+    release.prepare(tree, '2.0.0', '2027-01-02')
+    assert release.check(tree) == '2.0.0'
+    assert '## 2.0.0 (2027-01-02)' in log.read_text()
+    assert release.notes(tree, '2.0.0').strip() == '- Uusi asia.'
 
 
 def test_prepare_refuses_empty_changelog_and_old_version(tree):
