@@ -166,11 +166,22 @@ def _iter_gc_chunks(text, limit=_GC_CHUNK_THRESHOLD, token_limit=_GC_TOKEN_THRES
 
 def _voikko_gc_suggestions(text):
     gc = _get_gc()
+    # URL-tunnisteet eivät ole suomen kieltä: esilasketaan niiden sijainnit
+    # ja ohitetaan niille osuvat GC-löydökset (esim. "https", "www",
+    # "palvelin.test").
+    url_spans = [(m.start(), m.end()) for m in _RE_URL_TOKEN.finditer(text)]
+
+    def _is_url(start, end):
+        return any(us < end and start < ue for us, ue in url_spans)
+
     chunks = _iter_gc_chunks(text) if _needs_gc_chunking(text) else ((0, text),)
     out = []
     for off, chunk in chunks:
         for e in gc.check(chunk):
             start = off + e.start
+            end = start + e.length
+            if _is_url(start, end):
+                continue
             if (e.code == 8 and start > 0
                     and text[start:start + 1].isupper()):
                 continue  # toistuva nimi ("Díaz Díaz", "Sigue Sigue Sputnik")
@@ -292,6 +303,15 @@ def _is_probably_name(tok):
 
 _RE_DOTTED = re.compile(r'^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$')
 _RE_MULTI_CAMEL = re.compile(r'[a-zåäö][A-ZÅÄÖ].*[a-zåäö][A-ZÅÄÖ]')
+# URL-tunnisteet (scheme://..., www.-alkuiset, paljetut schemit) eivät
+# ole suomen kielen sanoja, joten niitä ei tarkisteta lainkaan. Pisteelliset
+# nimit (esim. "voikko.puimula.org") jätetään tarkistettaviksi, koska ne
+# voivat olla koodia, jossa kirjoitusvirhe on mahdollinen.
+_RE_URL_TOKEN = re.compile(
+    r'://'
+    r'|\bwww\.[A-Za-z0-9ÅÄÖåäö]'
+    r'|\b(?:https?|ftp|ftps)\b'
+)
 
 
 def _skip_suggest(w):
@@ -315,6 +335,8 @@ def _spelling_suggestions(sent_text, offset, tokens, voikko, spell_cache=None,
         # ja any()-kutsujen kuorman jokaiselle sanalle.
         if len(w) < 2 or not _DIGITS.isdisjoint(w):
             continue
+        if _RE_URL_TOKEN.search(w):
+            continue  # URL-tunniste ei ole suomen sana
         if '@' in w or ':/' in w:
             continue
         # Suorituskyky: käytetään tok.lower (_PipelineToken:in laskema arvo)
