@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2027.1.1 (2027-01-01)
 
 - **LibreOffice extension works out of the box (macOS):** the Extension Manager
   description no longer tells users to start a server or enroll a token (the
