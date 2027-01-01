@@ -63,6 +63,9 @@ def test_prepare_updates_every_file_and_the_changelog(tree):
 
 def test_prepare_refuses_empty_changelog_and_old_version(tree):
     release = _load()
+    # Ei riipu repositorion tilasta: Unreleased-osio kirjoitetaan itse puuttumaan.
+    (tree / 'CHANGELOG.md').write_text(
+        '# Changelog\n\n## 0.1.33 (2026-12-31)\n\n- Jotain.\n', encoding='utf-8')
     with pytest.raises(SystemExit, match='Unreleased'):
         release.prepare(tree, '9.9.9', '2027-01-02')
     with pytest.raises(SystemExit, match='suurempi'):
