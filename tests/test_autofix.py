@@ -62,11 +62,16 @@ def test_trailing_conjunction_without_a_comma_gets_no_fix(monkeypatch, text, sta
     assert (suggs[0].start, suggs[0].end) == (start, start + 2)
 
 
-def test_trailing_conjunction_after_a_word_gets_no_fix(monkeypatch):
-    # Sama sääntö ilman välimerkkiä: vain pilkullinen muoto korjataan.
-    text = 'Minä menen ja.'
-    suggs = _suggs(monkeypatch, text, [GcError(code=16, start=11, length=2)])
-    assert suggs[0].replacements == []
+@pytest.mark.parametrize('text,start,fixed', [
+    ('Minä menen ja.', 11, 'Minä menen.'),
+    ('Vuonna 2026 ja.', 12, 'Vuonna 2026.'),
+])
+def test_trailing_conjunction_after_a_word_or_number_gets_the_delete_fix(monkeypatch, text, start, fixed):
+    # Sanan tai numeron perässä poisto ei jätä välimerkkiä roikkumaan.
+    suggs = _suggs(monkeypatch, text, [GcError(code=16, start=start, length=2)])
+    assert suggs[0].replacements == ['']
+    assert (suggs[0].start, suggs[0].end) == (start - 1, start + 2)
+    assert apply_fixes(text, suggs, severities=('style',))[0] == fixed
 
 
 def test_conjunction_at_text_start_gets_no_fix(monkeypatch):

@@ -5,9 +5,10 @@
 - Tehty (`punakyna/autofix.py`, `tests/test_autofix.py`): libvoikko antaa korjauksen
   koodeille 2, 3, 7 ja 8, mutta ei koodille 16 — virkkeen loppuun jäänyt sidesana
   poistetaan nyt ehdotuksella, joka kattaa myös edeltävän pilkun (`Osta maitoa, ja.` →
-  `Osta maitoa.`). Ilman pilkkua osuma jää selitykseksi: pelkkä sidesanan poisto jättäisi
-  edellisen välimerkin roikkumaan (`Tämä on loppu. Ja.` → `Tämä on loppu..`). Koodeille
-  2, 3, 7 ja 8 on varakorjaus siltä varalta, ettei libvoikko ehdota mitään.
+  `Osta maitoa.`). Sana tai numero edessä riittää myös (`Minä menen ja.` → `Minä menen.`);
+  muun välimerkin perässä osuma jää selitykseksi, koska pelkkä sidesanan poisto jättäisi
+  välimerkin roikkumaan (`Tämä on loppu. Ja.` → `Tämä on loppu..`). Koodeille 2, 3, 7 ja 8
+  on varakorjaus siltä varalta, ettei libvoikko ehdota mitään.
 - Tehty: tunnisteen (URL, sähköposti, polku) kirjainkotoa ei ehdoteta korjattavaksi
   (koodit 6 ja 7) — lauseen alussa oleva `https://...` sai ennen ehdotuksen
   `Https://...`. Löydöksen poistaminen kokonaan tuli PR #100:ssä; tämä koskee vain

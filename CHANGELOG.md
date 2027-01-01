@@ -4,9 +4,9 @@
 
 - **Grammar findings carry the fix when the fix is mechanical:** a dangling
   conjunction at the end of a sentence is reported with the correction that deletes it
-  (`Osta maitoa, ja.` → `Osta maitoa.`), but only when a comma comes before it: without
-  one the deletion would leave the punctuation in front dangling (`Tämä on loppu. Ja.`
-  → `Tämä on loppu..`), so those stay explanation-only. The other grammar codes keep the correction
+  (`Osta maitoa, ja.` → `Osta maitoa.`), when a comma or a word comes before it. After
+  other punctuation the deletion would leave that mark dangling (`Tämä on loppu. Ja.` →
+  `Tämä on loppu..`), so those stay explanation-only. The other grammar codes keep the correction
   libvoikko already gives (capitalisation, extra space, repeated word). Codes with no
   mechanical correction (verb form, negation, the structure heuristics) still give the
   explanation only.

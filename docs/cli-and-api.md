@@ -277,7 +277,8 @@ Jokainen `suggestions`-alkio sisältää kentät `rule`, `category`, `severity`,
 Kielioppiosumissa (`VOIKKO_GC`) `replacements` on täytetty vain, kun korjaus
 on mekaanisesti yksiselitteinen: iso alkukirjain (`tämä` → `Tämä`),
 ylimääräinen väli tai pilkku, toistuva sana ja virkkeen loppuun jäänyt
-sidesana silloin kun sitä edeltää pilkku (`Osta maitoa, ja.` → `Osta maitoa.`).
+sidesana silloin kun sitä edeltää pilkku, sana tai numero (`Osta maitoa, ja.` →
+`Osta maitoa.`, `Minä menen ja.` → `Minä menen.`).
 Muut kielioppikoodit
 (verbimuoto, kieltoverbi, rakenneheuristiikat) antavat vain selityksen.
 URL-, sähköposti- ja polkutunnisteen kirjainkotoa ei ehdoteta korjattavaksi,
