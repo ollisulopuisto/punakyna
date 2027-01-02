@@ -19,6 +19,7 @@
 - Do not invent authentication.
 - Grant least privilege to devices, users and tokens.
 - Keep secrets in macOS Keychain or environment variables. Never in the repo, logs or output.
+  Exception (Olli, 2027-01-02): the app's own API tokens stay in owner-only (0600) files under `~/.config/punakyna`.
 - Process sensitive material locally when a local model is good enough.
 
 ### Determinism and AI
@@ -60,6 +61,7 @@
 - Keep user-facing strings in translation files, never hard-coded. This includes errors, emails, alt text and screen-reader labels.
 - Format dates, numbers, currencies and plurals by locale. Set the page language correctly.
 - Make missing translation keys fail the tests.
+- This always applies here, to existing UI as well as new (Olli, 2027-01-02). Not met yet: the CLI's strings are hard-coded Finnish.
 
 ### Working with Olli
 - He is technically deep in networking, software and hardware. Skip the basics.
