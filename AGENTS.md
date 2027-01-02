@@ -102,7 +102,7 @@ Deploy: none by hand. Merging a version change to main publishes it (see Releasi
 
 ### Boundaries in this repo
 
-Proposed 2027-01-02, awaiting Olli's approval.
+Approved by Olli 2027-01-02.
 
 - Allowed: run the CLI and `--serve` on loopback; local builds into `dist/`; push feature branches and open PRs.
 - Ask first:
