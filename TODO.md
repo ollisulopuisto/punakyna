@@ -1,5 +1,17 @@
 # TODO
 
+## 2027-01-02: audit recent work, expand `PERFECT_PASSIVE_PARTICIPLE` (+3 verbs) & clean branches
+
+- Done (`punakyna/rules.py`, `tests/test_perfect_passive_participle.py`, `CHANGELOG.md`,
+  `ROADMAP.md`): expanded `_INTRANSITIVE_NUT` (119 → **122** Voikko-verified intransitive
+  verbs: `hiihtää`, `liikkua`, `pyöriä`, VISK §1292/§530) and ticked the already-implemented
+  v0.4.1 API hardening item (`tests/test_api_hardening.py`) in `ROADMAP.md`.
+- Dropped 13 defective unpushed local commits from `main` (broken `ruff` `F821`, leftover
+  debug `print()`, false positives on clean Finnish and the `wikiedits` dev split, dead
+  uncalled `_is_rate_limited`, and a broken `eval/tdt_corpus.py` duplicating `eval/clean_tdt.py`).
+- Next: valid-word errors (`form`, test 2/78), held-out evaluation (`ROADMAP.md` 1), i18n
+  (`ROADMAP.md` 7), and manual F7/underline check in macOS LibreOffice.
+
 ## 2027-01-01: kielioppiosumien korjausehdotukset
 
 - Tehty (`punakyna/autofix.py`, `tests/test_autofix.py`): libvoikko antaa korjauksen

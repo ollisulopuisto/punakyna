@@ -142,7 +142,8 @@ _INTRANSITIVE_NUT = {
     'ystävystyä': ('ystävystynyt', 'ystävystyneet'), 'turhautua': ('turhautunut', 'turhautuneet'),
     'rohkaistua': ('rohkaistunut', 'rohkaistuneet'), 'tukehtua': ('tukehtunut', 'tukehtuneet'),
     'syrjäytyä': ('syrjäytynyt', 'syrjäytyneet'), 'tyyntyä': ('tyyntynyt', 'tyyntyneet'),
-    'jähmettyä': ('jähmettynyt', 'jähmettyneet'),
+    'jähmettyä': ('jähmettynyt', 'jähmettyneet'), 'hiihtää': ('hiihtänyt', 'hiihtäneet'),
+    'liikkua': ('liikkunut', 'liikkuneet'), 'pyöriä': ('pyörinyt', 'pyörineet'),
 }
 _OLLA_NON3 = {'olen': 'singular', 'olet': 'singular', 'olemme': 'plural', 'olette': 'plural', 'ovat': 'plural', 'olin': 'singular', 'olit': 'singular', 'olimme': 'plural', 'olitte': 'plural', 'olivat': 'plural'}
 _NEG_FOR_OLE = _fs('en et emme ette eivät')

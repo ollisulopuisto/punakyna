@@ -20,6 +20,9 @@ def test_other_persons_and_plural_replacement():
     assert hits('Sinä olet jo käyty siellä.')[0].replacements == ['käynyt']
     assert hits('Minä en ole menty.')[0].replacements == ['mennyt']
     assert hits('Minä olin menty kotiin.')
+    assert hits('Minä olen liikuttu kotiin.')[0].replacements == ['liikkunut']
+    assert hits('He ovat hiihdetty maaliin.')[0].replacements == ['hiihtäneet']
+    assert hits('Me olemme pyöritty ympyrää.')[0].replacements == ['pyörineet']
 
 
 def test_genuine_passive_perfect_not_flagged():
@@ -31,7 +34,9 @@ def test_genuine_passive_perfect_not_flagged():
 
 def test_correct_active_perfect_not_flagged():
     for s in ('Minä olen mennyt kotiin.', 'He ovat menneet kotiin.',
-              'Me olemme tulleet.', 'Minä en ole mennyt.'):
+              'Me olemme tulleet.', 'Minä en ole mennyt.',
+              'Minä olen liikkunut kotiin.', 'He ovat hiihtäneet maaliin.',
+              'Me olemme pyörineet ympyrää.'):
         assert not hits(s), s
 
 

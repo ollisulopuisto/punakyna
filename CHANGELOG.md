@@ -13,6 +13,9 @@
 - **No fix that would break a token:** a URL, an email address or a path is never
   offered a correction that changes its letter case (`https://...` is not "fixed" to
   `Https://...`). The finding itself stays; only the suggestion is withheld.
+- **`PERFECT_PASSIVE_PARTICIPLE` expanded (`hiihtää`, `liikkua`, `pyöriä`):** catches
+  passive perfect participles after personal `olla` on three more intransitive motion
+  verbs (`Minä olen liikuttu kotiin.` → `Minä olen liikkunut kotiin.`, VISK §1292, §530).
 
 ## 2027.1.1 (2027-01-01)
 
