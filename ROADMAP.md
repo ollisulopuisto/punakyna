@@ -24,6 +24,19 @@
 6. `voikko-fi 2.6` source build instructions added in
    `adapters/libreoffice/xproofreader/README.md` (upstream recipe, not
    re-compiled in CI).
+7. Internationalisation: **not started.** Decided 2027-01-02: applies to
+   existing UI as well as new (`AGENTS.md`). Today user-facing strings are
+   hard-coded Finnish in the rule messages, CLI, HTML report (`lang="fi"`),
+   API errors, browser extension and LibreOffice settings dialog; only the
+   LibreOffice extension name and menu title exist in Finnish and English.
+   - [ ] Decide the translation file format and the second language. The
+         engine, browser extension and LibreOffice extension load strings
+         differently, but each string should have one source.
+   - [ ] Move strings out surface by surface, with Finnish output unchanged.
+   - [ ] Format dates, numbers and plurals by locale; set the report's `lang`
+         from the UI language.
+   - [ ] Fail the tests on a missing translation key.
+   The checked language stays Finnish; this is only about the UI.
 
 ## v0.4.1 (rajapinnan turvakarkaistu ennen integraatioita)
 
