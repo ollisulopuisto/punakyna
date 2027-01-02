@@ -62,6 +62,7 @@
 - Format dates, numbers, currencies and plurals by locale. Set the page language correctly.
 - Make missing translation keys fail the tests.
 - This always applies here, to existing UI as well as new (Olli, 2027-01-02). Not met yet: the CLI's strings are hard-coded Finnish.
+- Only the UI is translated, e.g. into English. The rules and their messages are always in Finnish.
 
 ### Working with Olli
 - He is technically deep in networking, software and hardware. Skip the basics.
