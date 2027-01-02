@@ -1,5 +1,117 @@
 # Agent instructions
 
+## Development principles
+
+### Architecture
+- One source of truth per piece of data. Everything else is a projection of it. Never require the same data to be maintained in two places.
+- Use infrastructure and subscriptions already paid for before adding a service with a new recurring cost.
+- Use APIs, CLIs or MCP for integrations. Do not automate a browser when an interface exists.
+
+### Scope
+- Build for the main use case first. Name what is out of the MVP and leave it out.
+- Plan before implementing when the work involves architecture. Write decisions down, including rejected options.
+- Do not build tooling that frontier models or existing products will soon make redundant.
+- Prefer small things that launch fast and can be thrown away over platforms.
+- No ballast: every feature must serve the actual workflow.
+
+### Security and privacy
+- Minimise surfaces exposed to the internet. The HTTP API stays on loopback.
+- Do not invent authentication.
+- Grant least privilege to devices, users and tokens.
+- Keep secrets in macOS Keychain or environment variables. Never in the repo, logs or output.
+- Process sensitive material locally when a local model is good enough.
+
+### Determinism and AI
+- Do not use an LLM where an algorithm can do the job. Optimisation and calculation must be deterministic; a random seed is opt-in only.
+- Use LLMs for recognition, extraction and drafting. Run them as batch jobs on local models when quality allows.
+- Check sources and figures produced by a model before they ship.
+
+### Data integrity
+- Mark rounded or incomplete values as such. Do not combine metrics that are not comparable.
+
+### Interfaces and workflow
+- Optimise for the iteration loop: adjust, export, inspect, adjust again.
+- Expose tuning values as settings instead of hard-coding them.
+- Output editable, native formats that go back into the user's tool, not only a finished render.
+- Prefer CLI tools and scheduled jobs (cron, launchd) for operations, scripts and helpers. This does not limit the product: some apps are GUI apps.
+
+### Language and stack
+- Use memory-safe languages.
+- Choose languages, frameworks and structure that an LLM can read easily: explicit code, conventional layout, little hidden magic.
+- Prefer what is easy to validate by machine: types, schemas, linters, fast tests.
+
+### Dependencies and licences
+- Add development dependencies freely.
+- Justify every runtime dependency in the pull request.
+- Check licences and terms of use before building on someone else's data or file format.
+
+### Testing and review
+- Test everything. A change without tests is not done.
+- Deliver every change as a pull request; the human merges.
+- Write code comments, docs and commit messages mostly in English.
+
+### Accessibility
+- Always required, in every app: it must work with a screen reader and be legible to an LLM.
+- Use semantic markup, real labels, full keyboard access and a logical heading order. Never convey information by colour or image alone.
+- Test accessibility like any other behaviour.
+
+### Internationalisation
+- Build i18n into every app from the start, even when it launches in one language.
+- Keep user-facing strings in translation files, never hard-coded. This includes errors, emails, alt text and screen-reader labels.
+- Format dates, numbers, currencies and plurals by locale. Set the page language correctly.
+- Make missing translation keys fail the tests.
+
+### Working with Olli
+- He is technically deep in networking, software and hardware. Skip the basics.
+- He is a one-person company with no backup. Choose boring, documented solutions he can repair alone.
+- Do the work end to end. Do not hand him commands to copy and paste if you can run them.
+- State problems and disagreement directly.
+
+### Commands
+
+Run on 2027-01-02:
+- Lint: `uv run --frozen --extra dev ruff check .`
+- CLI: `uv run --frozen punakyna --help`
+- Release helper: `python3 scripts/release.py --help`
+
+Copied from `.github/workflows/`, not run when this list was written:
+- Install: `uv sync --frozen --extra dev` (needs libvoikko; macOS: `brew install libvoikko`)
+- Test: `uv run python -m pytest tests/ -q -rs`
+- Smoke evaluation: `uv run python eval/evaluate.py`
+- Build the app: `python3 packaging/macos/build_app.py --no-dmg`
+- Build the LibreOffice extension: `python3 adapters/libreoffice/xproofreader/ci_collect_macos.py`, then
+  `python3 adapters/libreoffice/xproofreader/make_oxt.py dist/punakyna-full-macos.oxt`
+
+Deploy: none by hand. Merging a version change to main publishes it (see Releasing below).
+
+### Permissions
+**Go ahead without asking** when the action stays inside the repo and can be undone with git: edit, test, build, branch, commit, open a PR.
+
+**Ask first** when the action does any of these:
+- cannot be undone
+- reaches other people (email, publishing, releases)
+- costs money
+- changes production, DNS or a live database
+- writes outside the repo
+- changes the state of physical hardware
+- reads or changes secrets or signing keys
+
+"Boundaries in this repo" overrides this list. If a case is still unclear, ask once. Then add the answer there as a rule, so it is never asked again.
+
+### Boundaries in this repo
+
+Proposed 2027-01-02, awaiting Olli's approval.
+
+- Allowed: run the CLI and `--serve` on loopback; local builds into `dist/`; push feature branches and open PRs.
+- Ask first:
+  - start `release.yml`, `macos-app.yml`, `build-full-oxt.yml` or `update-feed.yml` by hand (signing secrets, GitHub releases, the feed installed LibreOffice extensions read)
+  - install or replace Punakynä.app, the LibreOffice extension, the browser extension or its native host on this Mac
+  - change `~/.config/punakyna` (app tokens, user word list), including `--enroll-app`, `--revoke-app`, `--add-word` and `--remove-word`
+  - change GitHub secrets or repository settings
+- Never: push to main, merge a PR, push tags, publish or edit a public release by hand, print tokens, send checked text off the machine, add third-party model weights or datasets to the repo.
+
+## Repo rules and work log
+
 - 2027-01-01 (autofix): grammar findings carry a mechanical fix where one exists
   (`punakyna/autofix.py`): a trailing conjunction after a comma or a word is deleted
   (`, ja.` → `.`), and a
