@@ -115,6 +115,11 @@ Approved by Olli 2027-01-02.
 
 ## Repo rules and work log
 
+- 2027-01-02 (`feat/intransitive-nut-verbs`): audited recent unpushed local commits, dropped
+  defective rules/scripts that caused false positives and lint errors, salvaged 3 verified
+  intransitive verbs (`hiihtää`, `liikkua`, `pyöriä`; 122 total in `PERFECT_PASSIVE_PARTICIPLE`),
+  and marked the already-tested v0.4.1 API limits item complete in `ROADMAP.md`.
+  Next: valid-word errors (`form`: 2/78), UI i18n (`ROADMAP.md` 7), and macOS LO GUI check.
 - 2027-01-01 (autofix): grammar findings carry a mechanical fix where one exists
   (`punakyna/autofix.py`): a trailing conjunction after a comma or a word is deleted
   (`, ja.` → `.`), and a

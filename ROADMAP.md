@@ -49,7 +49,7 @@
       loopbackissa
 - [x] Origin/Host-validointi (DNS-rebinding-esto), ei sallittua CORSia,
       selaimen "simple request" -muotojen hylkäys
-- [ ] Pyyntö-/rinnakkaisuus-/aikarajat; testit cross-site- ja
+- [x] Pyyntö-/rinnakkaisuus-/aikarajat; testit cross-site- ja
       DNS-rebinding-saannoille; ei tekstilokia/telemetriaa
 
 ## v0.5+ (integraatiot ja aito aineisto)
